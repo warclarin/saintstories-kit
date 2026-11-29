@@ -488,6 +488,14 @@ export function makeHat(name, P) {
     for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; const pt = put(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 6), gm), Math.sin(a) * 0.43, 0.17, Math.cos(a) * 0.43); g.add(pt);
       g.add(put(new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), rm), Math.sin(a) * 0.45, 0.0, Math.cos(a) * 0.45)); }
     g.position.y = 0.26; g.rotation.x = -0.15;
+  } else if (name === 'helmet') {   // Roman soldier's galea: iron bowl, bronze brow band, neck guard, cheek pieces, red crest (2026-11-29, Andrew)
+    const im = paint('#9c9ca4', { rimAmt: 0.6 }), bm = paint('#b8903c', { rimAmt: 0.5 }), cm = paint('#b02a30');
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.47, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), im));
+    const brow = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.035, 6, 36), bm); brow.rotation.x = Math.PI / 2; g.add(brow);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.6, 0.18, 24, 1, true, Math.PI * 0.62, Math.PI * 0.76), im); neck.material.side = THREE.DoubleSide; neck.position.y = -0.08; g.add(neck);
+    for (const s of [-1, 1]) { const ck = put(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34, 0.24), im), s * 0.45, -0.2, 0.08); ck.rotation.z = s * 0.12; g.add(ck); }
+    const crest = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 20, 1, false, -Math.PI / 2, Math.PI), cm); crest.rotation.z = Math.PI / 2; crest.scale.set(1, 1, 3.2); crest.position.y = 0.5; g.add(crest);
+    g.position.y = 0.06;
   } else if (name === 'wreath') {   // laurel wreath round the head
     const m = paint('#6e9a3a'); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.022, 6, 40), paint('#557a2e')); ring.rotation.x = Math.PI / 2 - 0.25; g.add(ring);
     for (let k = 0; k < 22; k++) { const a = (k / 22) * Math.PI * 2, l = put(ball(1, m, 0.08, 0.035, 0.045), Math.sin(a) * 0.44, 0.0, Math.cos(a) * 0.44); l.rotation.y = a + 0.6; l.rotation.z = 0.4; g.add(l); }
