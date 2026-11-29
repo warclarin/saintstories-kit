@@ -212,6 +212,7 @@ Scene: `{ kicker, title, say, art, cam, tone, bg3d, front3d: true, whip? }`. `sa
 - `path: [{ at, to: [x, y], depth = 1, z, frame: [sx, sy] }]`: at time `at` the art point `to` on the card at `depth` sits at screen `frame`, `z`× closer (0.9–1.5). Key 0 = start pose; 2–3 keys per scene, one per sentence, on the word that names the subject.
 - `zoom: { at, to, style: 'cut'|'snap'|'smooth'|'fly', z, in, hold ('end'), out, center, ease, depth }` (or a list). On a quote: the speaker.
 - `shake: { at, amt: 10–24, dur: 0.5–0.8 }` (or list) · `hero: { h: 2.4 }` · `drone: { h: 8, back: 12, dur: 2.8 }` (never scene 0) · `whip: 'r'|'l'` (on the scene, whips the previous one out) · `rack: { at, dur, blur }`.
+- Focus pull on the SVG cards (opt-in, 2026-11-29): `STORY.cam3d.focus: true` (or `{ k: 14, max: 12, dead: 0.04 }`). Each leaf `layer(d, …)` blurs by `k·(|1 − F/z| − dead)` px (≤ max), F = the current path key's (or zoom's) subject distance, like the 3D depth of field. So a path key with another `depth` is a focus pull. Wrap depth-1 people in `layer(1, …)` so they can soften. Don't pre-blur these cards. A layer that holds layers stays sharp.
 
 **Measured camera (since 2026-11-28, from the user's Ricks Clips breakdown)**: one camera per scene, a move about every 2 s
 landing ON the word, each move ~1.3 s with its speed peak at ~40 %, a slow creep between moves (never dead still). Write the

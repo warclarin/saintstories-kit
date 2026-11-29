@@ -599,6 +599,22 @@ export function makeRig(cv, build = BUILD, { dof = 2, shared = false } = {}) {
   const P1 = ptsAt(plane);
   const layers = on ? [...camEl.querySelectorAll('[data-depth]')].map((el) => ({ el, P: ptsAt(plane / Math.max(0.05, +el.dataset.depth)), up: null })) : [];
   layers.forEach((L) => { const pe = L.el.parentElement?.closest('[data-depth]'); L.up = pe && camEl.contains(pe) ? layers.find((o) => o.el === pe) : null; });
+  // focus on the SVG cards (opt-in STORY.cam3d.focus = true | { k, max, dead }, 2026-11-29): every leaf [data-depth] layer blurs by
+  // its distance from the current focus (the cam.path key's subject, or the zoom), px = min(max, k x (|1 - F / z| - dead)), the same
+  // rule as the 3D depth-of-field pass, so a focus pull softens one card and sharpens the next. Put depth-1 people in layer(1, …)
+  // so they can soften; a layer that holds other layers stays sharp (its children would blur twice); don't pre-blur these cards.
+  const FOC = on && window.CAM3D?.focus ? { k: 14, max: 12, dead: 0.04, ...(window.CAM3D.focus === true ? {} : window.CAM3D.focus) } : null;
+  const fLayers = [], vz = new THREE.Vector3();
+  if (FOC && camEl.ownerSVGElement) {
+    const NS = 'http://www.w3.org/2000/svg', svg = camEl.ownerSVGElement;
+    layers.filter((L) => !layers.some((o) => o.up === L)).forEach((L, i) => {
+      const fl = document.createElementNS(NS, 'filter'), id = `foc-${sc.id}-${i}`;
+      for (const [k, x] of [['id', id], ['x', '-15%'], ['y', '-15%'], ['width', '130%'], ['height', '130%']]) fl.setAttribute(k, x);
+      const fe = document.createElementNS(NS, 'feGaussianBlur'); fe.setAttribute('stdDeviation', '0'); fl.appendChild(fe);
+      svg.insertBefore(fl, svg.firstChild);
+      fLayers.push({ L, id, fe, last: -1 });
+    });
+  }
   const proj = (P) => P.map((p) => { const q = p.clone().project(v.cam); return [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H]; });
   const aff = ([A, B, C]) => { const a = (B[0] - A[0]) / 100, b = (B[1] - A[1]) / 100, c = (C[0] - A[0]) / 100, d = (C[1] - A[1]) / 100;
     return new DOMMatrix([a, b, c, d, A[0] - a * 540 - c * 960, A[1] - b * 540 - d * 960]); };
@@ -655,7 +671,15 @@ export function makeRig(cv, build = BUILD, { dof = 2, shared = false } = {}) {
     let mb = dof;
     if (rack) { const [at = 1, dur = 2, b = 6] = rack, k = Math.min(1, Math.max(0, (t - at) / dur)), e = k * k * (3 - 2 * k); mb = dof + (2 * b - dof) * e; }
     qm.uniforms.maxBlur.value = mb; qm.uniforms.cNear.value = v.cam.near; qm.uniforms.cFar.value = v.cam.far;
-    qm.uniforms.focus.value = zs ? zs.focus : pp ? pp.focus : plane;
+    const F = zs ? zs.focus : pp ? pp.focus : plane;
+    qm.uniforms.focus.value = F;
+    for (const f of fLayers) {
+      const z = -vz.copy(f.L.P[0]).applyMatrix4(v.cam.matrixWorldInverse).z;
+      const r = z > 0.01 ? Math.round(10 * Math.min(FOC.max, FOC.k * Math.max(0, Math.abs(1 - F / z) - FOC.dead))) / 10 : 0;
+      if (r === f.last) continue;
+      f.last = r;
+      if (r >= 0.3) { f.fe.setAttribute('stdDeviation', String(r)); f.L.el.setAttribute('filter', `url(#${f.id})`); } else f.L.el.removeAttribute('filter');
+    }
     qm.uniforms.mblur.value.set(xs ? xs.blur : 0, 0);
     if (wfe) { if (xs && xs.blur > 0.5) { camEl.setAttribute('filter', `url(#whip-${sc.id})`); wfe.setAttribute('stdDeviation', `${(xs.blur / 2).toFixed(1)} 0`); } else camEl.removeAttribute('filter'); }
     if (fctx) {
