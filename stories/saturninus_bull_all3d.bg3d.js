@@ -220,8 +220,36 @@ function sceneLight(name) { const L = (VARS.light || {})[name]; return L ? { dir
 const voiceFor = (name) => { const cv = document.querySelector(`canvas.bg3d[data-bg3d="${name}"]`), Z = cv ? +cv.closest('.scene').dataset.zero || 0 : 0; return VOICE ? { ...VOICE, at: -Z } : undefined; };
 function shot(name, v, keys, people, extra) {   // wire a scene: camera keys, people updates, the scene's light
   // distances were set for a landscape feel; a 9:16 frame needs ~1.45x more for full figures (close-ups marked cu keep theirs)
-  const rig = A.camRig(v.cam, keys.map((k) => (k.cu ? k : { ...k, r: k.r * 1.45 }))), L = sceneLight(name), up = v.update;
+  const rig = camSpline(v.cam, keys.map((k) => (k.cu ? k : { ...k, r: k.r * 1.45 }))), L = sceneLight(name), up = v.update;
   return { scene: v.scene, cam: v.cam, people, update(t) { up.call(v, t, 0); setLight(L); rig(t); for (const p of people) p.update(t, v.cam); extra && extra(t); } };
+}
+// camSpline(cam, keys): the camera glides through every key on one smooth curve (monotone cubic Hermite per value:
+// target x/y/z, distance, azimuth, elevation, fov), passing each key's pose on its word, never stopping in between;
+// it eases out of the first key and into the last, then drifts very slowly (0.5°/s, easing in).
+function camSpline(cam, keys) {
+  const K = keys.map((k) => ({ fov: 46, ...k })), n = K.length, ts = K.map((k) => k.t);
+  const vals = K.map((k) => [...k.look, k.r, k.a, k.e, k.fov]);
+  const slope = (i, j) => vals[i + 1].map((v, c) => (v - vals[i][c]) / Math.max(1e-3, ts[i + 1] - ts[i]));
+  const M = vals.map((_, i) => vals[i].map((_, c) => {
+    if (i === 0 || i === n - 1) return 0;
+    const d0 = slope(i - 1)[c], d1 = slope(i)[c];
+    if (d0 * d1 <= 0) return 0;   // a turn in this value: stop there (no overshoot)
+    const m = (d0 + d1) / 2, lim = 3 * Math.min(Math.abs(d0), Math.abs(d1)); return Math.sign(m) * Math.min(Math.abs(m), lim);
+  }));
+  const pose = (v) => {
+    const [lx, ly, lz, r, a, e, fov] = v, ar = (a * Math.PI) / 180, er = (e * Math.PI) / 180;
+    cam.position.set(lx + r * Math.cos(er) * Math.sin(ar), ly + r * Math.sin(er), lz + r * Math.cos(er) * Math.cos(ar));
+    cam.up.set(0, 1, 0); cam.lookAt(lx, ly, lz);
+    if (Math.abs(cam.fov - fov) > 1e-3) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  };
+  return (t) => {
+    if (n === 1 || t <= ts[0]) return pose(vals[0]);
+    if (t >= ts[n - 1]) { const d = t - ts[n - 1], v = [...vals[n - 1]]; v[4] += 0.5 * (d * d) / (d + 1.5); v[3] *= 1 - 0.006 * d; return pose(v); }
+    let i = 0; while (i + 1 < n - 1 && t >= ts[i + 1]) i++;
+    const h = ts[i + 1] - ts[i], u = (t - ts[i]) / h, u2 = u * u, u3 = u2 * u;
+    const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
+    pose(vals[i].map((p0, c) => h00 * p0 + h10 * h * M[i][c] + h01 * vals[i + 1][c] + h11 * h * M[i + 1][c]));
+  };
 }
 // lying (dragged) figure: feet at path x, body up the slope behind, face up
 const QB = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)));
@@ -250,13 +278,10 @@ async function sDragHook() {
   const bx = (t) => lerp(-4.4, 9.6, sm((t - T.dr) / (T.ti - 0.15 - T.dr)) * 0.35 + Math.min(1, Math.max(0, (t - T.dr) / (T.ti - 0.15 - T.dr))) * 0.65);
   const keys = [
     { t: 0, look: [-9.6, PY + 3.5, ZL], r: 9.5, a: 32, e: -6, fov: 40 },
-    { t: T.ob, look: [-9.4, PY + 3.6, ZL], r: 7.4, a: 18, e: -3, fov: 40 },
-    { t: T.sb, look: [-4.4, PY + 2.5, ZL], r: 9.0, a: 52, e: 2, fov: 42, dur: 1.0 },
-    { t: T.dr + 0.3, look: [1.6, 1.8, ZL], r: 15, a: 18, e: 30, fov: 46, dur: 0.7 },
-    { t: T.ts, look: [4.0, 1.2, ZL], r: 12, a: 34, e: 22, fov: 46 },
+    { t: T.sb, look: [-4.4, PY + 2.5, ZL], r: 9.0, a: 44, e: 2, fov: 42 },
+    { t: T.dr + 0.6, look: [2.4, 1.6, ZL], r: 15, a: 24, e: 28, fov: 46 },
     { cu: true, t: T.ti, look: [2.2, 1.9, ZL], r: 5.8, a: 12, e: 46, fov: 40, dur: 0.9 },
-    { t: T.gods, look: [-7.5, PY + 9.4, -24.4], r: 13, a: 8, e: -16, fov: 44, dur: 1.3 },
-    { t: T.sil, look: [-12, PY + 1.8, -18.9], r: 7.5, a: 28, e: 8, fov: 44, dur: 1.0 }];
+    { t: T.gods + 0.4, look: [-7.5, PY + 9.4, -24.4], r: 13, a: 8, e: -16, fov: 44 }];
   const people = [sat, driver, ...mob];
   return shot(name, v, keys, people, (t) => {
     bz.set(t, T.sil);
@@ -282,7 +307,7 @@ async function sCity() {
   const keys = [
     { t: 0, look: [-13.2, 3.4, -12], r: 9.5, a: 6, e: -2, fov: 42 },   // tracking alongside the walk
     { t: Math.max(T.fb, 1.5), look: [-5, 3.7, -12], r: 7.2, a: 8, e: -5, fov: 40, dur: 1.5 },   // lands with the walk
-    { t: T.rg, look: [-3, 4.5, -20], r: 24, a: 10, e: 28, fov: 48, dur: 1.4 },
+    { t: T.rg + 0.7, look: [-3, 4.5, -20], r: 24, a: 10, e: 28, fov: 48 },
     { t: T.tc, look: [-21, 2.6, -15], r: 11, a: -20, e: 8, fov: 44, dur: 1.2 },
     { t: T.cp, look: [7.9, 3.4, -16.2], r: 8.5, a: 28, e: 0, fov: 42, dur: 1.2 }];
   return shot(name, v, keys, [sat, t1, t2], (t) => ch.set(t, T.tc));
@@ -298,8 +323,7 @@ async function sHook() {
     poseL: 'staff', propL: 'crozier', hat: 'mitre' });
   const pr = await person(sc, 'priest', prP, { baseYaw: face(prP, satP) * 0.7, mood: 'stern', look: [[0, [-0.7, 0]]], poseR: 'rest', poseL: [[0, 'point'], [T.sil, 'raise']] });
   const keys = [
-    { t: 0, look: [-3.6, 3.8, -11.2], r: 8, a: 55, e: 0, fov: 40 },
-    { t: T.pr, look: [4.0, 3.7, -11.8], r: 7, a: -38, e: -4, fov: 40, dur: 0.9 },
+    { t: 0, look: [4.0, 3.7, -11.8], r: 7, a: -38, e: -4, fov: 40 },
     { t: T.sight, look: [0.2, 2.8, -12.5], r: 9.5, a: 4, e: 8, fov: 44 },
     { t: T.sil, look: [0.2, 1.8, -14.6], r: 5.0, a: 16, e: 16, fov: 42, dur: 0.8 }];
   return shot(name, v, keys, [sat, pr], (t) => al.set(t, T.sil));
@@ -319,11 +343,9 @@ async function sTemple() {
   const g2 = await person(sc, 'town2', [-2.9, 0, -14.0], { baseYaw: 1.0, walk: [[T.cr + 0.1, T.cr + 1.0, [14, -15], [-2.9, -14.0]]], mood: 'stern', look: [[0, [0.9, 0]]], poseR: [[0, 'rest'], [T.cr + 1.0, 'reach']] });
   const mob = await crowd(sc, [[5.5, -11.2], [7.5, -10.4], [9.4, -11.8], [10.2, -9.8]], { mood: [[0, 'stern']], faceTo: [-0.8, -13], from: [T.cr - 0.1, T.cr + 1.0, 10] });
   const keys = [
-    { t: 0, look: [0, 2.6, -15.5], r: 17, a: 12, e: 18, fov: 48 },
-    { t: T.bu, look: [6.4, 2.4, -18.6], r: 7.5, a: 40, e: -6, fov: 42, dur: 1.0 },
-    { t: T.cr, look: [2, 2.8, -13], r: 13.5, a: -8, e: 9, fov: 46, dur: 0.9 },
-    { cu: true, t: T.se, look: [-0.8, 3.7, -13], r: 5.6, a: 16, e: -2, fov: 40, dur: 0.8 },
-    { t: T.hp, look: [-8, 3.0, -14], r: 9.5, a: -48, e: 4, fov: 44, dur: 0.9 },
+    { t: 0, look: [6.4, 2.4, -18.6], r: 7.5, a: 40, e: -6, fov: 42 },
+    { t: T.cr + 0.4, look: [1.6, 2.9, -13], r: 12.5, a: -4, e: 8, fov: 46 },
+    { t: T.hp + 0.5, look: [-7.5, 3.0, -14], r: 9.5, a: -40, e: 4, fov: 44 },
     { t: T.fl + 0.2, look: [-0.8, 3.8, -13], r: 6.2, a: -22, e: 2, fov: 40, dur: 1.0 }];
   return shot(name, v, keys, [sat, ...cl, g1, g2, ...mob], (t) => { bz1.set(t); bz2.set(t); bull.set(t, { snort: 1 }); });
 }
@@ -344,12 +366,10 @@ async function sTrial() {
   const mob = await crowd(sc, [[10.6, -10.6], [12.4, -11.8], [13.6, -10.0]], { mood: [[0, 'stern']], faceTo: satP.filter((_, i) => i !== 1) });
   const rp = rope(sc);
   const keys = [
-    { t: 0, look: [5.6, 3.8, -12.2], r: 8, a: -42, e: -2, fov: 40 },
-    { t: T.or + 0.8, look: [1.0, 2.3, -15.2], r: 8, a: 24, e: 6, fov: 42, dur: 0.9 },
+    { t: 0, look: [3.4, 3.4, -13.2], r: 10, a: -36, e: 2, fov: 42 },   // the priest, the bull beside him
     { cu: true, t: T.ha, look: [-4.4, 4.0, -11.4], r: 5.4, a: 22, e: -4, fov: 38, dur: 0.9 },
     { cu: true, t: T.dm, look: [-4.4, 4.05, -11.4], r: 3.8, a: 10, e: -5, fov: 34, dur: 0.7 },
-    { t: T.ti, look: [-2.2, 1.6, -12.4], r: 8, a: -32, e: 24, fov: 44, dur: 0.9 },
-    { t: T.fe, look: [-3.4, 0.9, -12.0], r: 5.6, a: 42, e: 14, fov: 42, dur: 0.8 }];
+    { t: T.ti + 0.7, look: [-2.8, 1.3, -12.0], r: 8, a: -24, e: 22, fov: 44 }];   // the binding and the rope at his feet in one high shot
   return shot(name, v, keys, [sat, pr, kn, ...mob], (t) => {
     al.set(t); bz.set(t); bull.set(t, { snort: 1 });
     rp.set(new THREE.Vector3(-1.0, 1.7, -15.2), new THREE.Vector3(-4.1, 0.25, -11.1), 0.3, t >= T.fe);
@@ -372,10 +392,8 @@ async function sDrag() {
   const bxAt = (t) => (t < T.pl ? -2.6 : t < T.sn ? lerp(-2.6, 8.2, ((t - T.pl) / (T.sn - T.pl)) ** 1.6) : 8.2 + (t - T.sn) * 14);
   const xfSnap = bxAt(T.sn) - 4.9, faceAt = new THREE.Vector3(xfSnap - 3.3, pathY(xfSnap - 3.3) + 1.2, ZL);
   const keys = [
-    { t: 0, look: [0.5, 2.6, ZL], r: 17, a: 0, e: 8, fov: 46 },
-    { t: T.be, look: [-4.0, PY + 2.8, -19.4], r: 7.5, a: 28, e: -8, fov: 42, dur: 0.8 },
-    { t: T.pl + 0.2, look: [2.6, 1.6, ZL], r: 12, a: 44, e: 40, fov: 46, dur: 0.7 },
-    { t: T.di, look: [faceAt.x + 1.5, 1.4, ZL], r: 9, a: 28, e: 28, fov: 44 },
+    { t: 0, look: [-3.6, PY + 2.6, -19.6], r: 8.5, a: 26, e: -6, fov: 42 },
+    { t: T.pl + 0.8, look: [2.6, 1.6, ZL], r: 12, a: 40, e: 36, fov: 46 },
     { cu: true, t: T.sn, look: faceAt.toArray(), r: 7.0, a: 10, e: 50, fov: 42, dur: 1.0 },
     { t: T.gw, look: [-11.2, PY + 3.4, -20], r: 8.5, a: -26, e: -14, fov: 42, dur: 1.1 }];
   return shot(name, v, keys, [sat, driver, pr, ...mob], (t) => {
@@ -406,10 +424,8 @@ async function sBurial() {
     kneel: [[0, 0], [T.co + 0.5, 1]], poseL: [[0, 'rest'], [T.co + 0.5, 'pray']], poseR: [[0, 'rest'], [T.co + 0.5, 'pray']], look: [[0, [-0.6, 0.3]], [T.ba + 0.3, [-0.2, 0.55]]] });
   const keys = [
     { t: 0, look: [0, 2.6, -15], r: 13, a: 0, e: 5, fov: 46 },
-    { t: T.tw, look: [0, 2.4, -15], r: 9.5, a: -24, e: 10, fov: 44 },
     { t: T.co, look: [0, 0.6, -16], r: 7.5, a: 8, e: 55, fov: 44, dur: 1.2 },
     { cu: true, t: T.dg, look: [0, 1.0, -15.6], r: 4.6, a: 30, e: 20, fov: 42, dur: 0.9 },
-    { t: T.si, look: [0, 2.2, -15.5], r: 11, a: -14, e: 8, fov: 46 },
     { t: T.ba, look: [0, 10, -60], r: 52, a: 2, e: -3, fov: 50, dur: 1.5 },
     { t: T.na, look: [0, 12, -62], r: 46, a: -3, e: -2, fov: 48 }];
   return shot(name, v, keys, [w0, w1], (t) => {
@@ -431,9 +447,7 @@ async function sGlory() {
     poseL: 'staff', propL: 'crozier', poseR: [[0, 'staff'], [T.ss, 'bless']], propR: [[0, 'palm'], [T.ss, null]], hat: 'mitre' });
   const keys = [
     { t: 0, look: [-2, 3.9, -14], r: 8.2, a: 14, e: -6, fov: 42 },
-    { t: T.fd, look: [-1, 3.6, -14.5], r: 8.8, a: 34, e: -2, fov: 42 },
     { t: T.pa, look: [10, 12, -62], r: 44, a: 6, e: 1, fov: 48, dur: 1.3 },
-    { t: T.to, look: [0.5, 3.2, -15], r: 12.5, a: -16, e: 6, fov: 46, dur: 1.2 },
     { cu: true, t: T.ss, look: [-2, 4.0, -14], r: 6.4, a: 0, e: 0, fov: 40, dur: 1.0 }];
   return shot(name, v, keys, [sat], (t) => bull.set(t, { snort: 0, head: 0.05 }));
 }
