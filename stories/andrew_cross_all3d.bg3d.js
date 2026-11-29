@@ -455,12 +455,12 @@ async function sGlory() {
   const an = await person(sc, 'andrew', [anP[0], 0, anP[1]], { baseYaw: -0.15, mood: [[0, 'happy'], [T.sa - 0.2, 'tender']], look: [[0, [-0.6, 0.2]], [T.sc, [0.7, 0.35]], [T.sa - 0.3, 'cam']],
     poseL: [[0, 'reach'], [T.sa, 'rest']], poseR: [[0, 'rest'], [T.sa, 'bless']] });
   const fl = saltireFlag(sc, 8.4, -16.5);
-  const cloud = N.saltireCloud(16, 9, -120, 18, 1.0, 4); if (cloud?.group) sc.add(cloud.group);
   const bt = N.boat3d({ s: 1, sail: '#efe2c4' }); bt.position.set(-20, -0.45, -34); bt.rotation.y = 0.4; sc.add(bt);
   const keys = [
     { t: 0, look: [0, 4, -14.5], r: 17, a: -16, e: 6, fov: 44 },
-    { t: T.sc, look: [8, 7.6, -16], r: 12, a: 26, e: -8, fov: 46 },
-    { cu: true, t: T.sa + 0.15, look: [anP[0], 3.75, anP[1]], r: 8, a: 4, e: 2, fov: 38 }];
+    { t: T.sc - 1.2, look: [8, 7.6, -16], r: 12, a: 26, e: -8, fov: 46 },
+    { t: T.sc + 0.45, look: [8, 7.7, -16], r: 11.4, a: 24, e: -8, fov: 46 },   // hold on the flag through "Scotland's flag"
+    { cu: true, t: Math.max(T.sa + 0.9, T.sc + 1.95), look: [anP[0], 3.75, anP[1]], r: 8, a: 4, e: 2, fov: 38 }];
   return shot(name, v, keys, [an], (t) => { fl.set(t); bt.position.y = -0.45 + 0.08 * Math.sin(t * 1.2); });
 }
 
