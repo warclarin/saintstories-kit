@@ -10,8 +10,18 @@ sed -n '/^export const legionary/,/^export /p' stories/rufus_simon_of_cyrene.mjs
 grep -n "^export" stories/<file>.mjs                                                       # what a file offers
 ```
 
-Template reel (current house standard: all-3D, cam3d, hd(), Ricks Clips motion, instant pose swaps): `stories/stephen_the_younger_coin.mjs`
-+ `.bg3d.js`. The skeletons below are taken from it; you don't need to open it.
+Two kinds of reel; read only the sections for yours:
+- **SVG people on 3D sets** (default: cam3d, hd(), Ricks Clips motion, instant pose swaps): §1–§10. Template
+  `stories/stephen_the_younger_coin.mjs` + `.bg3d.js`; the skeletons in §2–§3 are taken from it, don't open it.
+- **All-3D** (opt-in, only when the user asks: hd3d people, props and camera all in three.js): §1, §8 (sets), §11
+  (replaces §2–§7 and §9's SVG helpers), §10. Template `stories/andrew_cross_all3d.*`; §11 says how to copy its boilerplate
+  without reading it.
+
+Read only your sections (all-3D ≈ 16 KB instead of the whole file):
+```bash
+sed -n '1,/^## 11\./{/^## 11\./!p}' KIT_GUIDE.md                                                       # SVG on 3D: header + §1–§10
+sed -n '1,/^## 2\./{/^## 2\./!p};/^## 8\./,/^## 9\./{/^## 9\./!p};/^## 10\./,$p' KIT_GUIDE.md          # all-3D: header, §1, §8, §10, §11
+```
 
 ## 1. Commands (Git Bash, in ~/saint-reel/kit)
 
@@ -45,24 +55,10 @@ import { walk, walkOut } from './peter_of_alexandria_torn_robe.mjs';
 
 const SLUG = 'st_<saint>_<story>';
 const at = wordTimes(SLUG);                      // at(scene, 'word or phrase', plus) → s from scene start
-let SNAP = 0;
-const seq = (draw, steps) => {   // instant pose swaps: each look shows exactly from its time until the next one
-  const ph = (++SNAP * 0.37) % 1;
-  return steps.map(([t, o], i) => { const next = steps[i + 1]?.[0], tw = [];
-    if (i) tw.push({ at: t, dur: 0.001, from: { opacity: 0 }, to: { opacity: 1 } });
-    if (next !== undefined) tw.push(i ? { at: next, dur: 0.001, to: { opacity: 0 } } : { at: next, dur: 0.001, from: { opacity: 1 }, to: { opacity: 0 } });
-    return `<g${i ? ' opacity="0"' : ''}${tw.length ? M.tw(tw) : ''}>${draw({ ph, ...o })}</g>`; }).join('');
-};
-const glow = (x, y, r, op = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#sunGlow)" opacity="${op}"/>`;
-const fadeIn = (t, dur = 0.5) => M.tw([{ at: t, dur, from: { opacity: 0 }, to: { opacity: 1 } }]);
-const fadeOut = (t, dur = 0.5) => M.tw([{ at: t, dur, from: { opacity: 1 }, to: { opacity: 0 } }]);
-const until = (t, svg) => `<g${M.tw([{ at: t - 0.02, dur: 0.04, from: { opacity: 1 }, to: { opacity: 0 } }])}>${svg}</g>`;   // hard cut out at t
-const from = (t, svg) => `<g opacity="0"${M.tw([{ at: t - 0.02, dur: 0.04, from: { opacity: 0 }, to: { opacity: 1 } }])}>${svg}</g>`;  // hard cut in at t
-const span = (t0, t1, svg) => `<g opacity="0"${M.tw([{ at: t0 - 0.02, dur: 0.04, from: { opacity: 0 }, to: { opacity: 1 } }, { at: t1 - 0.02, dur: 0.04, to: { opacity: 0 } }])}>${svg}</g>`;
-const popAt = (t, x, y, svg, dur = 0.45) => `<g transform="translate(${x},${y})"><g opacity="0"${M.tw([{ at: t, dur, from: { opacity: 0, scale: 0.5 }, to: { opacity: 1, scale: 1 }, ease: 'back.out(2.2)', origin: '0 0' }])}>${svg}</g></g>`;
-const flash = (t) => `<g opacity="0"${fadeIn(t, 0.1)}><g${fadeOut(t + 0.2, 0.7)}><rect x="-300" y="-300" width="1680" height="2520" fill="#fff6e0" opacity=".85"/></g></g>`;
-const face = (x, y, s, kneel = false) => [x, Math.round(y - (kneel ? 168 : 252) * s)];   // cam.path / zoom target
-const PRAY = { armL: -20, armR: -20 };
+// helpers: paste with  sed -n '/^let SNAP/,/^const PRAY/p' stories/stephen_the_younger_coin.mjs >> <new file>  (don't read them):
+//   seq(draw, [[t, opts], …]) instant pose swaps · glow(x, y, r, op) · fadeIn(t, dur) / fadeOut(t, dur) (attributes)
+//   until(t, svg) / from(t, svg) / span(t0, t1, svg) hard cuts · popAt(t, x, y, svg) · flash(t) · face(x, y, s, kneel) → [x, y]
+//   for cam targets · PRAY = { armL: -20, armR: -20 }
 
 // ---- characters (one helper per person, on hd(); export them)
 export const saintHD = (x, y, s, { over = '', ...o } = {}) => hd(x, y, s, { top: '#…', plain: true, mantle: '#…', lining: '#…',
@@ -75,23 +71,9 @@ export const LIGHT = {
   sGlory: { key: '#ffb880', from: 'r', tint: '#ffc2a8', amt: 0.14, rim: '#ffd2a8', rimOp: 0.85 },
   // from: 'l' | 'r' | 'back' | 'top'; warm interiors '#ffa060' r / amt .18; night tint '#9aa0d0'
 };
-let LID = 0;
-export const lit = (svg, mode) => {
-  const L = LIGHT[mode], id = `${SLUG}_lit${++LID}`, d = 5;
-  const offs = { l: [[d, 0]], r: [[-d, 0]], back: [[d, 0], [-d, 0], [0, d]], top: [[0, d], [d * 0.6, d * 0.6], [-d * 0.6, d * 0.6]] }[L.from];
-  const rims = offs.map(([dx, dy], k) => `<feOffset in="SourceAlpha" dx="${dx}" dy="${dy}" result="o${k}"/><feComposite in="SourceAlpha" in2="o${k}" operator="out" result="e${k}"/>`).join('');
-  const merge = offs.map((_, k) => `<feMergeNode in="e${k}"/>`).join('');
-  return `<defs><filter id="${id}" filterUnits="userSpaceOnUse" x="-300" y="-300" width="1680" height="2520" color-interpolation-filters="sRGB">`
-    + `<feFlood flood-color="${L.tint}" result="t"/><feBlend in="SourceGraphic" in2="t" mode="multiply" result="m"/><feComposite in="m" in2="SourceAlpha" operator="in" result="mm"/>`
-    + `<feComposite in="SourceGraphic" in2="mm" operator="arithmetic" k1="0" k2="${f(1 - L.amt)}" k3="${f(L.amt)}" k4="0" result="base"/>`
-    + `${rims}<feMerge result="edge">${merge}</feMerge><feGaussianBlur in="edge" stdDeviation="1.6" result="eb"/>`
-    + `<feFlood flood-color="${L.rim}" flood-opacity="${L.rimOp}"/><feComposite in2="eb" operator="in"/><feComposite in2="SourceAlpha" operator="in" result="rim"/>`
-    + `<feMerge><feMergeNode in="base"/><feMergeNode in="rim"/></feMerge></filter></defs><g filter="url(#${id})">${svg}</g>`;
-};
-export const castShadow = (x, y, s, mode) => {
-  const [dx, dy, rx, ry, rot] = { l: [70, 8, 100, 14, 6], r: [-70, 8, 100, 14, -6], back: [0, 20, 70, 24, 0], top: [0, 3, 74, 14, 0] }[LIGHT[mode].from];
-  return `<ellipse cx="${f(x + dx * s)}" cy="${f(y + dy * s)}" rx="${f(rx * s)}" ry="${f(ry * s)}" fill="#140c14" opacity=".26" filter="url(#blur6)" transform="rotate(${rot} ${f(x)} ${f(y)})"/>`;
-};
+// lit(svg, mode) (tint + rim light from LIGHT[mode]) and castShadow(x, y, s, mode): paste with
+//   awk '/^let LID/{p=1} p{print} p&&/^export const castShadow/{c=1} c&&/^};/{exit}' stories/stephen_the_younger_coin.mjs >> <new file>
+//   then rename the filter id prefix `stlit` to the slug
 
 // ---- scenes. Comment each with its SHOTS ("sentence": what we see). Positions as [x, feetY, s] constants.
 // cam3d feet art y (plane 20): depth 1 ~1345, 0.97 ~1312, 0.95 ~1322, 0.92 ~1310, 0.85 ~1286, 0.78 ~1262, MID 0.75 ~1245.
@@ -232,7 +214,7 @@ Layout (screen px): title band to y≈320 (keep art out of top centre), feet 125
 
 ## 8. 3D helper library and sets
 
-From `bakhita.bg3d.js` (= `bakhita_freedom.bg3d.js`): `rng(seed)`, `clamp01`, `EASE`, `canvasTex(w, h, draw)`, `skyTex(stops)`, `glowTex(stops)`, `lam(color, o)` (Lambert), `glowMat(color, op)` (unlit), `ridge({ w, d, x, z, y, amp, color, seed, freq, segX })`, `cloud(x, y, z, s, color, op, seed, glow)`, `stars`, `sprite(tex, scale, op, blend)`, `atScreen(cam, sx, sy, dist)`, `makeRig(cv, BUILD, { dof })`; sets `venice(mode)`, `savanna(mode)`, `hall(mode)`.
+From `bakhita.bg3d.js` (= `bakhita_freedom.bg3d.js`): `rng(seed)`, `clamp01`, `EASE`, `canvasTex(w, h, draw)`, `skyTex(stops)`, `glowTex(stops)`, `lam(color, o)` (Lambert), `glowMat(color, op)` (unlit), `ridge({ w, d, x, z, y, amp, color, seed, freq, segX })`, `cloud(x, y, z, s, color, op, seed, glow)`, `stars`, `sprite(tex, scale, op, blend)`, `atScreen(cam, sx, sy, dist)`, `makeRig(cv, BUILD, { dof })`, `newRenderer(cv)` (all-3D wiring); sets `venice(mode)`, `savanna(mode)`, `hall(mode)`.
 From `agnes.bg3d.js` (= `agnes_of_assisi_too_heavy`): `cumulus(seed, {lit, shade, glow, op})`, `godRays(cam, sx, sy, dist, {n, len, width, spread, dir, op, seed, color})` (returns `{ group }`), `fields(w, d, y, z, seed, palette)`, `cypress3d`, `olive3d`, `assisi3d`, set `subasio(mode)`.
 From `edmund.bg3d.js` (= `edmund_last_stand`): `groundTex(base, leaves, seed, grass)`, `tufts3d(n, {x, z0, z1, h, colors, seed, blades, r})`, `particles('embers'|'dust'|'gold', {n, seed})`, `longship3d`, `hall3d`, `abbey3d`, `oak3d`, `smoke3d`, set `anglia(mode, extra)`.
 
@@ -272,12 +254,7 @@ Files with only `SETS` (set-ups of the above, read when reusing that reel's look
 
 Import with `import { name } from './<file>.mjs'`. hd()-based helpers are marked **hd**; others are person()-based (redraw on hd() for a main character).
 
-- **advent_wreath** (ALL-3D, no SVG art; in the `.bg3d.js`): chibi(o) (cel-shaded three.js chibi: mood/arms/up/face/walk schedules), wheel3d (Wichern's candle wheel, fir option), wreath3d (4-candle Advent wreath), camRig(cam, keys, bounds) (free orbit/crane/low-high camera, keys `{ t, look, r, a, e, fov }`), betsaalRoom, farm3d (thatched house in snow, Hamburg skyline), homeRoom; word times via `bg3d_vars.T`. `check` can't measure its camera (reads the SVG cam)
-- **experiments/hd3d** (EXPERIMENT, not in reels): hd3d(o) = three.js version of hd() (same options + schedules mood/pose/look/kneel/walk/talk+voice), setLight(), ARM_POSES/HANDS; lab `index.html`, scene test `scene.html`, `sheet.js` (sheet, poseSheet, solvePose), `voice_env.py` (mouth envelope from a WAV), `gen2d.mjs` (2D refs); props by name (crozier, stick, coil, palm), hats (mitre, wreath), halo fade-in, show schedule
-- **saturninus_bull_3d** (FIRST 3D-PEOPLE REEL, 2026-11-29): same script/narration/sets as saturninus_bull; people are hd3d in each set's front pass. Pattern for redoing a 2D reel: copy the story, person helpers → REC() recorder (art3, seq/walk/layer/from/until/lie tag the specs), `.bg3d.js` maps hd() steps to hd3d schedules (armPose), places them from makeRig's `v.cam0`; narration envelope `work/<slug>/voice_env.json` (voice_env.py); `STORY.waive` rule `change` for changes only the 3D shows
-- **saturninus_bull_all3d** (ALL-3D + free camera, 2026-11-29): same script/narration as saturninus_bull; no SVG. Props in hd3d paint style: bull3d (dressed sacrificial bull, run gait, snort), capitol (podium, side stairs toward +x with pathY/slopeAt for drags, temple, idol3d), brazier/altar (flame, smoke after outAt), tinyChurch, coffin3d, candle, sernin3d (Saint-Sernin with the tiered octagonal tower), rope; people via person()/crowd(), lying drag layAt(); shots via shot(name, v, camRig keys); 9:16 frames need ~1.45x camera distance (keys marked cu keep theirs). Dev tool: experiments/hd3d/grab.js (contact sheet of the 3D canvases)
-- **cuthbert_all3d** (ALL-3D, whole life, 2026-11-29; Northumbria coast): nearSea (beach-front sea plane + sheen over taurica), ripples, rockPile, otter3d (walk/nuzzle), sheep3d (grazing), angel3d + lightStream (beam with angels carrying a soul), farneCell (round dry-stone cell open to the sky, door gap +z), oratory3d (cut-away stone oratory, altar candle, point light, pallet), tomb3d (lid lifts on its back edge, inner glow), coffinBox; people: lie() (face-up lying figure), carried coffin follows hd3d's walk ease; sets taurica (coast/Farne), anglia (night hills; Durham with ground fill under a raised camera), cathedral (tomb). hd3d additions: hat 'crown', props 'candle', 'crook'. check.mjs: waive rule 'camera' over the whole reel skips the 2D-camera checks
-- **andrew_cross_all3d** (ALL-3D, one story, 2026-11-29; Patras): saltire3d (X cross, lashed joint, wedge stones) + beamRing, andrewOnCross (hd3d tied, not nailed: XARMS pose, wrist/ankle ropes), farCrowd (InstancedMesh crowd of hundreds: grow, raised fists, kneel, lamps), lightBeam (soft column + glow behind the figure + motes), saltireFlag (Scotland's flag, waving cloth), tribunal3d (podium, chair, columns, banners, torches), patras (town, hill temple, pines, boats, drying nets, stones), ladder3d, torch3d, nightDome (time-lapse night: sky dome + camera veil); hd3d hat 'helmet' (Roman galea); quote shot through the arms of the cross = long lens (r 19, fov 17)
+3D props and people for all-3D reels are listed in §11.4, not here.
 - **agnes_of_assisi_too_heavy** (hd): agnesA, clare, francisHD, knight, monaldo; scissors, monstrance, panzoChurch
 - **albert_of_louvain** (hd): albertL, knight, emperorHenry, popeCelestine; kiteShield, threeSwords
 - **albert_the_great** (hd): dominican, albert, aquinas; quill, crystal, leafSprig, starBurst, glowCross, oxBubble, studyDesk
@@ -352,3 +329,112 @@ Keep this catalog current: when a new reel exports helpers or a new 3D set, add 
 4. `STORY` has `flow`, `fx { handheld: false, leak, loop }`, `video { bitrate: 14e6, mode: 'constant' }`, `cam3d`, `bg3d_vars`, `music`, `thumb_title` naming the saint; every set file the `.bg3d.js` imports is aliased in `bg3d_extra`.
 5. Preview clean (skill step 6), loop seam `0` = `<total − 0.05>`.
 6. Render with `render --workers 10`; then smallest frame (`ffprobe … packet=pkt_size`) above ~1 KB and mid-motion frames sharp.
+
+## 11. All-3D reels (hd3d people, three.js props, free camera; opt-in)
+
+Everything on screen is three.js: no SVG art, no `cam.path`, no cam3d. The story file holds the script, the lights and the
+word times; the `.bg3d.js` builds each scene (a §8 set + hd3d people + props) and flies the camera through it.
+
+### 11.1 Story file (`stories/<slug>.mjs`)
+
+```js
+// St. <Name>: <story> (ONE STORY | whole life), ALL-3D. Feast: <Month D>. Sources: <site> (facts…); <site> (quote "…").
+import { wordTimes } from '../hd.mjs';
+const SLUG = 'st_<saint>_<story>';
+const at = wordTimes(SLUG);
+export const LIGHT = { sHook: { key: '#ffc890', from: 'r', tint: '#ffd0b0', amt: 0.14, rim: '#ffe0b8', rimOp: 0.85 } /* one per scene, as §2 */ };
+const T = {   // anchor times (s from scene start), read by the .bg3d.js as tt(scene, key, fallback)
+  0: { k1: at(0, 'key word'), th: at(0, 'This is') },
+  1: { /* … */ },
+};
+const CAM = { move: 'push', amt: 0.002 };
+const HOOK = { speed: 1.1, gap: 0.18, gain: 1 };   // + STAND, DEATH, GLORY, LAST tones from the skill
+const sc = (kicker, title, bg3d, tone, say, more = {}) => ({ kicker, title, bg3d, tone, say, art: () => '', cam: CAM, ...more });
+export const STORY = {
+  slug: SLUG, name: 'St_<Name>_<Story>_All3D', bg3d: './<slug>.bg3d.js',
+  bg3d_extra: { 'bakhita.bg3d.js': './bakhita_freedom.bg3d.js', 'hd3d.js': '../experiments/hd3d/hd3d.js' /* + every set file imported, §8 */ },
+  voice: 'am_michael', speed: 0.95, flow: true,
+  fx: { handheld: false, leak: true, loop: true }, video: { bitrate: 14e6, mode: 'constant' },
+  cam3d: null, bg3d_vars: { T, light: LIGHT },
+  cast: { saint: { voice: 'bm_george', speed: 0.9 } },
+  music: { story: '…', color: '…', cues: { 0: 'tense' } },
+  thumb_hook: '…', thumb_title: 'St. <Full Name>', thumb_scene: 0, thumb_t: 5.9, thumb_shift: 0,
+  wm_spots: [[56, 560, 'l'], [1024, 640, 'r'], [56, 1250, 'l']],
+  waive: [{ from: 0, to: 999, rules: ['camera', 'faces', 'still', 'change', 'covered', 'buttons'], why: 'all-3D reel: camera and characters live in three.js' }],
+  fix: {},
+  scenes: [
+    sc('<PLACE · YEAR>', '<3–5 word hook>', 'sHook', HOOK, ['<hook sentence>', 'This is Saint <Name>.']),
+    // sc(…, { whip: 'r' }) for a whip; quote { text, who }, climax { text, speed: 0.85 } as §7
+  ],
+};
+```
+
+### 11.2 3D file (`stories/<slug>.bg3d.js`): copy the boilerplate, don't read it
+
+```bash
+A=stories/andrew_cross_all3d.bg3d.js; N=stories/<slug>.bg3d.js
+{ echo '// three.js for St. <Name>, ALL-3D. One line per scene: sHook <what we see> …'
+  sed -n '/^import \* as THREE/,/^const { hd3d/p' $A           # imports: keep bakhita + hd3d, swap the set files (C clement, N andrew, R roma)
+  sed -n '/^const VARS/,/^const shadow/p' $A                   # tt(), VOICE, sm lerp put box ball cyl yawTo rng, GLOW/WHITE sprites, shadow()
+  echo 'const S = 1.45;   // adult scale (about 4.2 tall); face centre y 3.65 standing'
+  echo 'const KIND = { /* id: { hd3d look, as hd() §5 } */ };'
+  sed -n '/^let PH = 0/,/^const lie/p' $A                      # person(), crowd(), lie()
+  sed -n '/^const LIGHTDIR/,/^const shore/p' $A | sed '$d'     # sceneLight(), voiceFor(), shot(), camSpline()
+  echo; echo '// ==== scenes'; echo; echo 'export const BUILD = { /* sHook, … */ };'; echo
+  sed -n '/^if (!window.BG3D_LIB)/,$p' $A | sed 's/MAKERS\[/BUILD[/'   # one renderer per canvas, hf-seek
+} > $N
+```
+Then Edit in the imports, `KIND`, the scene builders and `BUILD`. One builder per scene:
+```js
+// 0 · <shots, one per sentence>
+async function sHook() {
+  const name = 'sHook', v = C.taurica(name, { base: 'relics' }), sc = v.scene;   // any §8 set taking (name, { base, … }); v = { scene, cam, update }
+  const T = { k1: tt(0, 'k1', 1.0), th: tt(0, 'th', 5.0) };                       // fallbacks = rough times before narration
+  const P = [0, -14];
+  const sa = await person(sc, 'saint', [P[0], 0, P[1]], { baseYaw: 0, mood: [[0, 'determined'], [T.th, 'happy']],
+    look: [[0, [0.3, 0]], [T.th - 0.3, 'cam']], poseR: [[0, 'rest'], [T.k1, 'point']] });
+  const ppl = await crowd(sc, [[6, -10], [-6, -11]], { faceTo: P, mood: 'awe', look: [[0, sa]] });
+  const keys = [
+    { cu: true, t: 0, look: [P[0], 3.5, P[1]], r: 8, a: -20, e: 2, fov: 40 },
+    { t: T.k1, look: [0, 3, -12], r: 20, a: 15, e: 20, fov: 48 },
+    { cu: true, t: T.th + 0.15, look: [P[0], 3.6, P[1]], r: 7.6, a: 6, e: 2, fov: 38 }];
+  return shot(name, v, keys, [sa, ...ppl], (t) => { /* props: x.set(t) */ });
+}
+```
+
+### 11.3 hd3d and the camera (`experiments/hd3d/hd3d.js`; don't open it)
+
+- `hd3d(o)` → `{ group, update(t, cam), P }` (person() wraps it). Look options as hd() §5 (`skin top mantle lining trim belt
+  hair beard iris age hairStyle beardStyle plain veil wimple veilHair ruche undercloth halo`) plus `s` (1.45 adults),
+  `ph`, `energy` (tempo: old 0.75, kids 1.3), `kid`, `blush`, `baseYaw`, `hat` (`mitre wreath crown helmet`),
+  `propL/propR` (`crozier stick coil candle crook palm`), `show` (visibility schedule).
+- Schedules are `[[t, value], …]` or one value: `mood` (hd() moods + `downcast`) · `pose`/`poseL`/`poseR` (`rest pray bless
+  point welcome heart praise hold fist reach raise strike staff flail overhead`, or `{ out, fwd, twist, bend, wrist, hand }`
+  with hands `relaxed open fist point bless pray hold`) · `look` (`'cam'` | `[yaw, pitch]` | `[x, y, z]` | a character) ·
+  `face` (yaw added to baseYaw) · `kneel` (0|1) · `walk` `[[t0, t1, [x, z], [x, z]], …]` · `talk` `[[from, to], …]` with
+  `voice: voiceFor(name)` (own voiced line only).
+- Exports also `setLight({ dir, tint, rim })` (shot() sets it from LIGHT), `paint(color, o)` (storybook shader: use it for every
+  prop so props match the people), `dark/light/mix`.
+- Camera keys `{ t, look: [x, y, z], r, a, e, fov = 46, cu }`: `a` azimuth in degrees (0 = camera on +z of the target), `e`
+  elevation (+ looks down). shot() multiplies `r` by 1.45 for 9:16 except `cu` keys. 3–5 keys per scene, ≥ ~1.5 s apart, on
+  word anchors; one monotone curve through them (the camera glides, never stop-and-go), slow drift after the last key. Quote
+  through a foreground object = long lens (r ~19, fov ~17).
+- Staging: keep people out of prop footprints; walkers move along depth (toward/away from camera); lying figure `lie(ch, x, y, z)`.
+  Title band, caption pill and right buttons still apply (check is waived, so judge them on the sheets).
+- Mouths: `python experiments/hd3d/voice_env.py work/<slug>/narration_raw.wav work/<slug>/voice_env.json` after narration.
+- Review: open `work/<slug>/index.html`, console `(await import('/experiments/hd3d/grab.js')).grab([t, …], { cols: 6 })`
+  (contact sheet of the 3D canvases), then mid-motion frames. Redo of a reel: copy its `work/<slug>/` narration files and
+  reuse its music mix (`ffmpeg -map 0:v -map 1:a -c copy`).
+
+### 11.4 Catalog (3D; import another reel's exports with `BG3D_LIB` and alias the file in `bg3d_extra`)
+
+- **andrew_cross_all3d** (template; Patras): saltire3d, andrewOnCross (tied, XARMS pose), farCrowd (InstancedMesh, hundreds:
+  grow, fists, kneel, lamps), lightBeam, saltireFlag, tribunal3d, patras (town, temple, pines, boats, nets), ladder3d, torch3d,
+  nightDome (time-lapse night)
+- **cuthbert_all3d** (Northumbria): nearSea, ripples, rockPile, otter3d, sheep3d, angel3d + lightStream, farneCell, oratory3d,
+  tomb3d (lid lifts), coffinBox; carried coffin on hd3d walk
+- **saturninus_bull_all3d** (Toulouse): bull3d (dressed, run gait), capitol (podium, side stairs: pathY/slopeAt for drags),
+  idol3d, brazier/altar, tinyChurch, coffin3d, candle, sernin3d, rope; layAt() (lying drag)
+- **advent_wreath** (older chibi rig, not hd3d): wheel3d, wreath3d, betsaalRoom, farm3d (snow, Hamburg), homeRoom; camRig
+- **saturninus_bull_3d** (hd3d people on cam3d sets, SVG props): pattern to redo a 2D reel in 3D: person helpers → REC()
+  recorder, the `.bg3d.js` maps hd() steps to hd3d schedules and places them from `v.cam0`

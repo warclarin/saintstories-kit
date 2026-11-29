@@ -1,5 +1,5 @@
-// hd3d(): a three.js version of the 2D hd() chibi rig (hd.mjs). EXPERIMENT (2026-11-29), not used by reels yet: reels stay
-// SVG hd() on 3D backgrounds; this is the opt-in path toward 3D characters. Lab: experiments/hd3d/index.html (2D vs 3D,
+// hd3d(): a three.js version of the 2D hd() chibi rig (hd.mjs), 2026-11-29. Used by the opt-in all-3D reels (KIT_GUIDE §11:
+// andrew_cross_all3d, cuthbert_all3d, saturninus_bull_all3d); default reels stay SVG hd() on 3D backgrounds. Lab: experiments/hd3d/index.html (2D vs 3D,
 // moods, poses, looks), scene test: scene.html (a 1080×1920 frame on the subasio set), dev tools in sheet.js.
 // Look: hd() proportions (units = 2D px / 100 at s = 1; feet y 0, head centre 2.52 r 0.40), the 2D shading ramp
 // (dark(c) ↔ light(c), lit from the upper left, warm rim, no outlines), the 2D face (brows, nose, moustache) projected
