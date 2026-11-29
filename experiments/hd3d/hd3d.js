@@ -444,7 +444,7 @@ const gauss = (y, c, w) => Math.exp(-(((y - c) / w) ** 2));
 
 // ---------------------------------------------------------------- props (by name) and hats
 const GILT = '#d9b04a';
-function makeProp(name) {
+export function makeProp(name) {
   const g = new THREE.Group();
   if (name === 'crozier') {   // bishop's staff, held upright: staff from the ground to above the head, a gilt crook
     const m = paint(GILT, { rimAmt: 0.5 });
@@ -462,15 +462,15 @@ function makeProp(name) {
   }
   return g;
 }
-function makeHat(name, P) {
+export function makeHat(name, P) {
   const g = new THREE.Group();
   if (name === 'mitre') {   // bishop's mitre: the 2D outline extruded, gilt bands front and back
     const sh = new THREE.Shape(); sh.moveTo(-30, 0); sh.lineTo(-34, 56); sh.quadraticCurveTo(-18, 90, 0, 102); sh.quadraticCurveTo(18, 90, 34, 56); sh.lineTo(30, 0); sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 34, bevelEnabled: true, bevelSize: 6, bevelThickness: 8, bevelSegments: 3, curveSegments: 16 }); geo.translate(0, 0, -17); geo.scale(0.0085, 0.0085, 0.0085);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 18, bevelEnabled: true, bevelSize: 5, bevelThickness: 7, bevelSegments: 3, curveSegments: 16 }); geo.translate(0, 0, -9); geo.scale(0.0085, 0.0085, 0.0085);
     g.add(new THREE.Mesh(geo, paint('#f4ead2')));
     const gm = paint(GILT);
-    for (const z of [0.255, -0.255]) { g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.97, 0.02), gm), 0, 0.48, z)); g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.065, 0.02), gm), 0, 0.4, z * 0.98)); }
-    g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.58), gm), 0, 0.04, 0));
+    for (const z of [0.16, -0.16]) { g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.97, 0.02), gm), 0, 0.48, z)); g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.065, 0.02), gm), 0, 0.4, z * 0.98)); }
+    g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.4), gm), 0, 0.04, 0));
     g.position.set(0, 0.22, -0.02); g.rotation.x = -0.12;
   } else if (name === 'wreath') {   // laurel wreath round the head
     const m = paint('#6e9a3a'); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.022, 6, 40), paint('#557a2e')); ring.rotation.x = Math.PI / 2 - 0.25; g.add(ring);
