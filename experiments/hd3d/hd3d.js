@@ -455,6 +455,16 @@ export function makeProp(name) {
     g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.5, 8), paint('#7a5a3a')), 0, -0.6, 0));
   } else if (name === 'coil') {   // a coil of rope
     for (const [r, y] of [[0.17, 0], [0.13, 0.03]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 6, 20), paint('#c8a870')); t.rotation.x = Math.PI / 2; t.position.y = y - 0.05; g.add(t); }
+  } else if (name === 'candle') {   // a lit candle held upright (2026-11-29, Cuthbert): wax stick, flame, glow
+    g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.5, 10), paint('#fbf4e2')), 0, 0.3, 0));
+    g.add(put(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 8), new THREE.MeshBasicMaterial({ color: '#ffd27a' })), 0, 0.63, 0));
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(64, 64, (c, w) => { const gr = c.createRadialGradient(32, 32, 1, 32, 32, 32); gr.addColorStop(0, 'rgba(255,236,190,1)'); gr.addColorStop(0.3, 'rgba(255,200,120,.6)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, w); }), color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+    gl.scale.setScalar(0.9); gl.position.y = 0.64; g.add(gl); g.userData.upright = true;
+  } else if (name === 'crook') {   // a shepherd's wooden crook, upright
+    const m = paint('#8a6440');
+    g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.75, 8), m), 0, 0.15, 0));
+    const c = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.032, 8, 20, Math.PI * 1.2), m); c.position.set(-0.16, 1.52, 0); c.rotation.z = -0.1; g.add(c);
+    g.userData.upright = true;
   } else if (name === 'palm') {   // martyr's palm, held upright
     const m = paint('#5e8a3a'); g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.9, 6), paint('#7a8a3a')), 0, 0.35, 0));
     for (let k = 0; k < 9; k++) { const y = 0.3 + k * 0.08, l = 0.22 - k * 0.015; for (const sd of [-1, 1]) { const f = put(ball(1, m, l, 0.025, 0.05), sd * l * 0.8, y, 0); f.rotation.z = sd * 0.5; g.add(f); } }
@@ -472,6 +482,12 @@ export function makeHat(name, P) {
     for (const z of [0.16, -0.16]) { g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.97, 0.02), gm), 0, 0.48, z)); g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.065, 0.02), gm), 0, 0.4, z * 0.98)); }
     g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.4), gm), 0, 0.04, 0));
     g.position.set(0, 0.22, -0.02); g.rotation.x = -0.12;
+  } else if (name === 'crown') {   // a king's gold crown with five points and red gems (2026-11-29, Cuthbert)
+    const gm = paint(GILT, { rimAmt: 0.5 }), rm = paint('#b02a30');
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.42, 0.16, 32, 1, true), gm); band.material.side = THREE.DoubleSide; g.add(band);
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; const pt = put(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 6), gm), Math.sin(a) * 0.43, 0.17, Math.cos(a) * 0.43); g.add(pt);
+      g.add(put(new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), rm), Math.sin(a) * 0.45, 0.0, Math.cos(a) * 0.45)); }
+    g.position.y = 0.26; g.rotation.x = -0.15;
   } else if (name === 'wreath') {   // laurel wreath round the head
     const m = paint('#6e9a3a'); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.022, 6, 40), paint('#557a2e')); ring.rotation.x = Math.PI / 2 - 0.25; g.add(ring);
     for (let k = 0; k < 22; k++) { const a = (k / 22) * Math.PI * 2, l = put(ball(1, m, 0.08, 0.035, 0.045), Math.sin(a) * 0.44, 0.0, Math.cos(a) * 0.44); l.rotation.y = a + 0.6; l.rotation.z = 0.4; g.add(l); }

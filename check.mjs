@@ -75,9 +75,12 @@ export async function runCheck({ dir, total, starts, titles = [], step = 0.2, mp
     const moves = runs.filter(([s, l]) => s === 'm' && l >= 0.2).length, med = holds.length ? holds[holds.length >> 1] : 0;
     lines.push(`camera still ${P(c.rest)} %, drift ${P(c.drift)} %, moving ${P(c.move)} % (fast ${P(c.fast)} %), ${moves} moves (one per ${(total / Math.max(1, moves)).toFixed(1)} s), median still hold ${med.toFixed(1)} s, top ${Math.round(100 * c.top / 1080)} %/s at ${c.topAt.toFixed(1)} s`);
     lines.push('  measured reference (Ricks Clips): moving ~77 %, any drift ~97 % (still ~3 %), a move every ~2.2 s, holds ~0.4 s');
-    if (P(c.rest) > 25) fails.push(`camera still ${P(c.rest)} % of the time (reference ~3 %): hold with a creep (key drift) instead of stopping`);
-    if (P(c.move) < 35) fails.push(`camera moving only ${P(c.move)} % (reference ~77 %, floor 35 %): more subject-to-subject moves on the words`);
-    if (total / Math.max(1, moves) > 4) fails.push(`only ${moves} camera moves (one per ${(total / Math.max(1, moves)).toFixed(1)} s; reference one per ~2.2 s)`);
+    // all-3D reels move a three.js camera the check can't measure: STORY.waive rule 'camera' over the whole reel skips these
+    const camWaive = waive.find((w) => w.rules && w.rules.includes('camera') && w.from <= 0.05 && w.to >= total - 0.05);
+    if (camWaive) lines.push(`waived camera: ${camWaive.why}`);
+    else if (P(c.rest) > 25) fails.push(`camera still ${P(c.rest)} % of the time (reference ~3 %): hold with a creep (key drift) instead of stopping`);
+    if (!camWaive && P(c.move) < 35) fails.push(`camera moving only ${P(c.move)} % (reference ~77 %, floor 35 %): more subject-to-subject moves on the words`);
+    if (!camWaive && total / Math.max(1, moves) > 4) fails.push(`only ${moves} camera moves (one per ${(total / Math.max(1, moves)).toFixed(1)} s; reference one per ~2.2 s)`);
   } finally { await browser.close(); srv.close(); }
 
   for (const w of warnings) fails.push(`build ${w}`);
