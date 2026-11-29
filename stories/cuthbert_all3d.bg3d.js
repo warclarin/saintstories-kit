@@ -138,8 +138,8 @@ export function farneCell(scene, x, z, { r = 3.6, h = 5.2 } = {}) {
 /** A small stone oratory opened toward the camera (+z): back wall, side walls, turf roof, a stone altar with a candle. */
 export function oratory3d(scene, x, z) {
   const g = new THREE.Group(), st = paint('#8e8474'), turf = paint('#4a5a32');
-  g.add(put(box(8, 4.8, 0.5, st), 0, 2.4, -3)); g.add(put(box(0.5, 4.8, 6.4, st), -4, 2.4, 0)); g.add(put(box(0.5, 4.8, 2.2, st), 4, 2.4, -2.1));   // right wall cut away: the camera swings round that side
-  g.add(put(box(9, 0.6, 7.2, turf), 0, 5.0, 0)); g.add(put(box(8, 0.05, 6, paint('#6a5e4e')), 0, 0.03, 0));
+  g.add(put(box(8, 4.8, 0.5, st), 0, 2.4, -3)); g.add(put(box(0.5, 4.8, 6.4, st), -4, 2.4, 0));   // no right wall: the camera swings round that side
+  g.add(put(box(9, 0.6, 3.8, turf), 0, 5.0, -1.7));   // half roof: the camera glides over the open front g.add(put(box(8, 0.05, 6, paint('#6a5e4e')), 0, 0.03, 0));
   g.add(put(box(1.6, 1.3, 0.9, paint('#b0a690')), -2.2, 0.65, -2.2)); g.add(put(box(0.28, 0.9, 0.06, paint('#d9b04a')), -2.2, 2.0, -2.6)); g.add(put(box(0.7, 0.06, 0.06, paint('#d9b04a')), -2.2, 2.2, -2.6));
   const cnd = put(cyl(0.06, 0.07, 0.5, paint('#fbf4e2')), -1.8, 1.55, -2.2); g.add(cnd);
   const fl = sprite(GLOW, 1.4, 0.9, true); fl.position.set(-1.8, 1.9, -2.2); g.add(fl);
@@ -291,30 +291,34 @@ async function sShepherd() {
 //     close on Cuthbert, sad, saying "I know that I am not worthy."
 async function sFarne() {
   const name = 'sFarne', v = coast(name, { base: 'spring', beach: true, cliffs: true, quarry: null, near: '#8a8e5e', stone: '#a8a294' }), sc = v.scene;
-  const T = { al: tt(3, 'al', 0.9), sk: tt(3, 'sk', 2.8), ki: tt(3, 'ki', 4.3), kn: tt(3, 'kn', 5.4), bi: tt(3, 'bi', 6.8), we: tt(3, 'we', 7.7), iq: tt(3, 'iq', 8.8) };
+  const T = { al: tt(3, 'al', 0.9), sk: tt(3, 'sk', 2.8), ki: tt(3, 'ki', 4.3), kn: tt(3, 'kn', 5.4), bi: tt(3, 'bi', 6.8), we: tt(3, 'we', 8.2), iq: tt(3, 'iq', 9.2), kd: tt(3, 'kd', 11.9) };
   const sea = nearSea(sc, { color: '#4a6688', op: 0.3 });
   farneCell(sc, 0, -18.5); rockPile(sc, -9, -17, { n: 8, s: 1.3, seed: 9 }); rockPile(sc, 10.5, -14.5, { n: 6, s: 1.0, seed: 12 });
   const boat = N.boat3d({ s: 1.25, sail: '#e8dcc0' }); boat.rotation.y = 0.35; sc.add(boat);
   const cuP0 = [0, -18.6], cuP1 = [0.6, -11.2], kgP0 = [10.1, -24.3], kgP1 = [4.4, -11.6];
   const toKing = yawTo(cuP1, kgP1);
   const cu = await person(sc, 'cuth', [cuP0[0], 0, cuP0[1]], { baseYaw: toKing, face: [[0, -toKing], [T.ki + 1.8, 0]], kneel: [[0, 1], [T.ki - 0.5, 0]],
-    walk: [[T.ki + 0.1, T.ki + 1.8, cuP0, cuP1]], mood: [[0, 'peaceful'], [T.sk, 'awe'], [T.ki, 'surprised'], [T.kn + 0.4, 'worried'], [T.we, 'sad'], [T.iq + 2.6, 'determined']],
-    look: [[0, 'cam'], [T.ki - 0.4, [0.5, 0]], [T.kn, [0, -0.25]], [T.we, [0.1, -0.35]]], pose: [[0, 'pray'], [T.ki - 0.5, 'rest'], [T.we, 'heart']],
+    walk: [[T.ki + 0.1, T.ki + 1.8, cuP0, cuP1]], mood: [[0, 'peaceful'], [T.sk, 'awe'], [T.ki, 'surprised'], [T.kn + 0.4, 'worried'], [T.we, 'sad'], [T.iq + 2.4, 'determined'], [T.kd + 0.3, 'sad']],
+    look: [[0, 'cam'], [T.ki - 0.4, [0.5, 0]], [T.kn, [0, -0.25]], [T.we, [0.1, -0.35]], [T.kd, [0.4, 0]], [T.kd + 2.2, [0.2, -0.2]]], pose: [[0, 'pray'], [T.ki - 0.5, 'rest'], [T.we, 'heart']],
     talk: [[T.iq, T.iq + 2.3]], voice: voiceFor(name) });
-  const kg = await person(sc, 'king', [kgP0[0], 0, kgP0[1]], { baseYaw: yawTo(kgP1, cuP1), walk: [[T.ki + 0.2, T.kn - 0.1, kgP0, kgP1]], kneel: [[0, 0], [T.kn, 1]],
-    mood: [[0, 'determined'], [T.kn, 'worried'], [T.bi, 'sad']], look: [[0, [-0.6, 0]], [T.kn, cu]], poseL: [[0, 'rest'], [T.kn + 0.3, 'reach']], poseR: [[0, 'rest'], [T.kn + 0.3, 'heart']] });
+  const kg = await person(sc, 'king', [kgP0[0], 0, kgP0[1]], { baseYaw: yawTo(kgP1, cuP1), walk: [[T.ki + 0.2, T.kn - 0.1, kgP0, kgP1], [T.kd, T.kd + 1.8, kgP1, kgP0]], kneel: [[0, 0], [T.kn, 1], [T.kd - 0.5, 0]],
+    mood: [[0, 'determined'], [T.kn, 'worried'], [T.bi, 'sad'], [T.kd - 0.5, 'determined']], look: [[0, [-0.6, 0]], [T.kn, cu], [T.kd, [0, 0]]],
+    poseL: [[0, 'rest'], [T.kn + 0.3, 'reach'], [T.kd - 0.5, 'rest']], poseR: [[0, 'rest'], [T.kn + 0.3, 'heart'], [T.kd - 0.5, 'rest']] });
   const keys = [
     { cu: true, t: 0, look: [0, 1.4, -18.5], r: 15, a: 0, e: 68, fov: 44 },
     { cu: true, t: T.sk, look: [0, 1.6, -18.5], r: 12, a: 8, e: 76, fov: 42 },
     { t: T.ki + 0.8, look: [4, 2.4, -18], r: 14, a: 28, e: 10, fov: 46 },
     { t: T.kn + 0.5, look: [2.5, 2.6, -11.4], r: 11, a: 0, e: 4, fov: 44 },
-    { cu: true, t: T.we + 0.3, look: [0.6, 3.6, -11.2], r: 5.6, a: 58, e: 2, fov: 40 }];
+    { cu: true, t: T.we + 0.3, look: [0.6, 3.6, -11.2], r: 5.6, a: 58, e: 2, fov: 40 },
+    { cu: true, t: T.kd + 0.6, look: [4, 2.5, -20], r: 17.6, a: -13.2, e: 8.2, fov: 50 },
+    { cu: true, t: T.kd + 2.5, look: [0.6, 3.6, -11.2], r: 5.6, a: 78, e: 3, fov: 42 }];
   return shot(name, v, keys, [cu, kg], (t) => {
     sea.update(t);
-    const u = sm(t / (T.ki + 0.1)), bx = lerp(34, 10.5, u);
+    const u = sm(t / (T.ki + 0.1)), bx = t < T.kd + 1.9 ? lerp(34, 10.5, u) : lerp(10.5, 44, sm((t - T.kd - 1.9) / 3.2));   // in, then away with the king
     boat.position.set(bx, -0.55 + 0.08 * Math.sin(t * 1.3), -24.5); boat.rotation.z = 0.02 * Math.sin(t * 1.1);
-    const kh = t < T.ki + 0.2 ? 0.95 : 0.95 * (1 - sm((t - T.ki - 0.2) / 0.5));   // the king steps down out of the boat
-    kg.holder.position.set(t < T.ki + 0.2 ? bx - kgP0[0] + 0.4 : 0, kh, 0);
+    const inBoat = t < T.ki + 0.2 || t > T.kd + 1.6;   // the king steps down out of the boat, and back in to leave
+    const kh = t < T.kd ? (t < T.ki + 0.2 ? 0.95 : 0.95 * (1 - sm((t - T.ki - 0.2) / 0.5))) : 0.95 * sm((t - T.kd - 1.5) / 0.4);
+    kg.holder.position.set(inBoat ? bx - 10.5 : 0, kh, 0);
   });
 }
 
@@ -339,10 +343,11 @@ async function sDeath() {
   isle.position.set(-70, 0, -260); sc.add(isle);
   const keys = [
     { t: 0, look: [0.2, 1.8, -18.8], r: 7.6, a: 8, e: 22, fov: 44 },
-    { cu: true, t: T.hp + 0.3, look: [-1.3, 1.0, -18.9], r: 6.0, a: 82, e: 42, fov: 42 },
-    { cu: true, t: T.tc, look: [-1.0, 1.2, -18.9], r: 7.0, a: 70, e: 40, fov: 42 },
-    { t: T.tc + 1.2, look: [12, 6.0, -23], r: 8, a: 40, e: 0, fov: 44 },
-    { cu: true, t: T.li + 0.6, look: [-66, -1, -254], r: 252, a: 18.5, e: 2.4, fov: 30 }];
+    { cu: true, t: T.hp + 0.3, look: [-1.3, 1.0, -18.9], r: 6.4, a: 82, e: 32, fov: 42 },
+    { cu: true, t: T.tc - 0.6, look: [-1.0, 1.2, -18.9], r: 7.2, a: 76, e: 30, fov: 42 },
+    { t: T.tc + 0.9, look: [12, 6.0, -23], r: 8, a: 40, e: 0, fov: 44 },
+    { t: T.li + 0.3, look: [12, 6.2, -23], r: 8.6, a: 34, e: 2, fov: 44 },
+    { cu: true, t: T.en + 0.2, look: [-66, -1, -254], r: 252, a: 18.5, e: 2.4, fov: 30 }];
   return shot(name, v, keys, [cu, m0, m1, sig], (t) => { ora.set(t); lamp.material.opacity = 0.9 * sm((t - T.li) / 0.6); });
 }
 
