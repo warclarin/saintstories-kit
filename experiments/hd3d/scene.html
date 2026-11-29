@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hd3d Scene Test</title>
+<style>
+  :root { --bg: #1e1724; --panel: #2a2131; --ink: #f6f0e2; --mute: #b9ab9a; --gold: #f2c46b; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 500 13px system-ui, sans-serif; display: flex; gap: 16px; padding: 12px; box-sizing: border-box; height: 100vh; }
+  #frame { position: relative; height: calc(100vh - 24px); aspect-ratio: 9 / 16; flex: none; }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 10px; }
+  .safe { position: absolute; inset: 0; pointer-events: none; }
+  .ui { display: flex; flex-direction: column; gap: 10px; min-width: 180px; }
+  button { background: var(--panel); color: var(--ink); border: 1px solid #44384c; border-radius: 999px; padding: 5px 12px; font: inherit; cursor: pointer; }
+  button.on { background: var(--gold); color: #2b1d14; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; } label { color: var(--mute); text-transform: uppercase; font-size: 11px; letter-spacing: .1em; }
+  input[type=range] { width: 100%; }
+</style>
+<script type="importmap">{ "imports": {
+  "/stories/three.module.min.js": "/vendor/three.module.min.js",
+  "/stories/bakhita.bg3d.js": "/stories/bakhita_freedom.bg3d.js"
+} }</script>
+</head>
+<body>
+<div id="frame"><canvas id="cv" width="1080" height="1920"></canvas><svg class="safe" viewBox="0 0 1080 1920">
+  <rect x="0" y="1464" width="1080" height="92" fill="#000" opacity=".18"/><text x="540" y="1522" fill="#fff" opacity=".5" font-size="34" text-anchor="middle">caption pill</text>
+  <line x1="900" y1="900" x2="900" y2="1920" stroke="#f66" stroke-dasharray="8 8" opacity=".5"/></svg></div>
+<div class="ui">
+  <label>Set</label><div class="row" id="modes"></div>
+  <label>Time</label><input type="range" id="t" min="0" max="8" step="0.01" value="0"><div class="row"><button id="play" class="on">pause</button><button id="safe">safe zones</button><button id="sound">sound off</button></div>
+  <label>Beat</label><div id="beat" style="color:var(--gold)"></div>
+</div>
+<script type="module">
+window.BG3D_LIB = true;   // load the set without it wiring its own canvases
+const THREE = await import('/vendor/three.module.min.js');
+const { subasio } = await import('/stories/agnes_of_assisi_too_heavy.bg3d.js');
+const { hd3d, setLight } = await import('./hd3d.js');
+
+const cv = document.getElementById('cv'), W = 1080, H = 1920, DUR = 8;
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.outputColorSpace = THREE.SRGBColorSpace;
+// one light per scene: key from the upper left, tinted like the set (dawn = warm)
+const LIGHTS = { dawn: { dir: [-0.7, 0.55, 0.45], tint: '#fff1e2', rim: '#ffd9a8' }, hook: { dir: [-0.6, 0.6, 0.5], tint: '#ffffff', rim: '#fff0d0' },
+  church: { dir: [-0.5, 0.5, 0.6], tint: '#f4ecf0', rim: '#ffe6c8' }, glory: { dir: [-0.3, 0.75, 0.55], tint: '#fff4dc', rim: '#ffe4a0' } };
+// the beat: a saint (front, centre), a nun and a boy walking in; moods and poses change on the "words"
+const CAST = {
+  saint: { o: { top: '#7a6a5a', mantle: null, hair: '#4a3424', hairStyle: 'tonsure', beardStyle: 'short', plain: true, belt: '#e8dcc0', halo: true,
+    mood: [[0, 'happy'], [2.6, 'awe'], [5.2, 'tender']], poseL: [[0, 'rest'], [2.6, 'pray'], [5.2, 'rest']], poseR: [[0, 'rest'], [2.6, 'pray'], [5.2, 'bless']],
+    look: [[0, 'cam'], [2.5, [0, 0.45]], [5.0, 'nun'], [6.4, 'cam']], kneel: [[0, 0], [2.6, 1], [5.0, 0]] },
+    sx: 560, fy: 1300, s: 2.15, d: 0 },
+  nun: { o: { top: '#2b2a33', veil: '#2b2a33', wimple: '#f6f0e2', plain: true, belt: false, beard: null, age: 'young', skin: '#e8bc98', mood: [[0, 'happy'], [2.7, 'surprised'], [3.6, 'joy']], face: 0.5,
+    poseL: 'rest', poseR: [[0, 'rest'], [3.6, 'heart']], look: [[0, 'saint'], [3.25, 'boy'], [3.9, 'saint']] },
+    sx: 290, fy: 1240, s: 1.9, d: 2 },
+  boy: { o: { top: '#c0703c', beard: null, age: 'young', energy: 1.3, hairStyle: 'curly', hair: '#3a2618', skin: '#c48a5f', mood: [[0, 'surprised'], [3.2, 'joy']], face: -0.6,
+    poseL: 'rest', poseR: [[0, 'rest'], [3.2, 'point']], look: [[0, 'saint'], [3.1, [0.2, 0.5]], [4.4, 'cam']], energy: 1.3 },
+    sx: 730, fy: 1290, s: 2.15 * 0.62, d: 1, walkFrom: 1250, walkAt: [0.15, 1.9] },
+};
+// the saint speaks the whole clip: mouth from the voice envelope (voice_env.py test_voice.wav test_voice.json)
+const VOICE = await (await fetch('./test_voice.json')).json(); VOICE.at = 0;
+CAST.saint.o.talk = [[0, DUR]]; CAST.saint.o.voice = VOICE;
+const audio = new Audio('./test_voice.wav'); let sound = false;
+const BEATS = [[0, 'Saint at frame 0, nun and boy listening'], [0.15, 'boy walks in from the right'], [2.5, 'awe: eyes up, saint kneels in prayer'], [3.1, 'boy points up; nun glances at him, hand on heart'], [5.0, 'saint rises, turns to the nun, blesses']];
+
+let set, chars = [], mode = 'dawn';
+// house camera (Ricks Clips standard): a slow push with a little sideways travel instead of the set's wide pan
+const camAt = (t) => { set.update(t, t / DUR); const u = t / DUR; set.cam.position.x = -0.35 + 0.7 * u; set.cam.position.z = -2.2 * u * u * (3 - 2 * u); set.cam.updateMatrixWorld(); };
+async function build() {
+  set = subasio(mode); setLight(LIGHTS[mode] || LIGHTS.hook);
+  camAt(DUR / 2);   // place everyone for the mid-shot camera (the set pans)
+  const ray = new THREE.Raycaster(), solid = [];
+  set.scene.traverse((o) => { if (o.isMesh && !o.material.transparent) solid.push(o); });
+  chars = [];
+  for (const [k, c] of Object.entries(CAST)) {
+    const ch = await hd3d({ ...c.o, s: 1 });
+    ray.setFromCamera(new THREE.Vector2((c.sx / W) * 2 - 1, 1 - (c.fy / H) * 2), set.cam);
+    const p = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3())   // feet on the ground plane y = 0
+      || set.cam.localToWorld(new THREE.Vector3(0, -2.6, -20));
+    p.add(ray.ray.direction.clone().multiplyScalar(c.d || 0));     // push back a little for depth
+    const dist = p.clone().sub(set.cam.position).length();
+    const k1 = (c.s * 100 / H) * 2 * dist * Math.tan(set.cam.fov * Math.PI / 360);   // same on-screen size as hd(x, y, s)
+    ch.group.position.copy(p); ch.group.scale.setScalar(k1);
+    ch.group.lookAt(set.cam.position.x, p.y, set.cam.position.z); ch.P.baseYaw = ch.group.rotation.y;
+    if (c.walkFrom) {   // walks in from off-screen to its mark (no pop-in)
+      ray.setFromCamera(new THREE.Vector2((c.walkFrom / W) * 2 - 1, 1 - (c.fy / H) * 2), set.cam);
+      const q = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()).add(ray.ray.direction.clone().multiplyScalar(c.d || 0));
+      ch.P.walk = [[c.walkAt[0], c.walkAt[1], [q.x, q.z], [p.x, p.z]]]; ch.group.position.set(q.x, p.y, q.z);
+    }
+    set.scene.add(ch.group); chars.push(ch);
+  }
+  // look targets by name → the other characters (their heads)
+  const byName = Object.fromEntries(Object.keys(CAST).map((k, i) => [k, chars[i]]));
+  for (const ch of chars) if (Array.isArray(ch.P.look)) ch.P.look = ch.P.look.map(([a, v]) => [a, byName[v] || v]);
+}
+const modes = document.getElementById('modes');
+for (const m of ['dawn', 'hook', 'church', 'glory']) { const b = document.createElement('button'); b.textContent = m; if (m === mode) b.classList.add('on');
+  b.onclick = async () => { mode = m; [...modes.children].forEach((x) => x.classList.toggle('on', x === b)); await build(); }; modes.appendChild(b); }
+const tIn = document.getElementById('t'), playB = document.getElementById('play'); let playing = true, t = 0, last = performance.now();
+playB.onclick = () => { playing = !playing; playB.textContent = playing ? 'pause' : 'play'; playB.classList.toggle('on', playing); };
+tIn.oninput = () => { t = +tIn.value; playing = false; playB.textContent = 'play'; playB.classList.remove('on'); };
+document.getElementById('sound').onclick = (e) => { sound = !sound; e.target.textContent = sound ? 'sound on' : 'sound off'; e.target.classList.toggle('on', sound); if (!sound) audio.pause(); };
+document.getElementById('safe').onclick = () => { const s = document.querySelector('.safe'); s.style.display = s.style.display === 'none' ? '' : 'none'; };
+window.__scene = { at(x) { t = x; playing = false; }, get chars() { return chars; }, get set() { return set; } };
+await build();
+function frame(now) {
+  if (playing) { t = (t + (now - last) / 1000) % DUR; tIn.value = t; }
+  last = now;
+  camAt(t);
+  if (sound && playing) { if (audio.paused) audio.play().catch(() => {}); if (Math.abs(audio.currentTime - t) > 0.08) audio.currentTime = t; } else if (!audio.paused) audio.pause();
+  for (const c of chars) c.update(t, set.cam);
+  document.getElementById('beat').textContent = BEATS.filter(([a]) => t >= a).pop()[1];
+  renderer.render(set.scene, set.cam);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
