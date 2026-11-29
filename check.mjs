@@ -64,7 +64,9 @@ export async function runCheck({ dir, total, starts, titles = [], step = 0.2, mp
       const s1 = k + 1 < starts.length ? starts[k + 1] : total, e = [s0, ...ev.filter((t) => t > s0 && t < s1), s1];
       let gap = 0, at = s0; for (let i = 1; i < e.length; i++) if (e[i] - e[i - 1] > gap) { gap = e[i] - e[i - 1]; at = e[i - 1]; }
       const msg = `change scene ${k} longest gap ${gap.toFixed(1)} s (from ${at.toFixed(1)} s)`;
-      if (gap > 4) fails.push(msg); else lines.push(msg);
+      // a gap can be waived (STORY.waive rule 'change'), e.g. when the change happens in 3D characters the check can't see
+      const wv = gap > 4 && waive.find((w) => at >= w.from - 0.05 && at + gap <= w.to + 0.05 && w.rules && w.rules.includes('change'));
+      if (wv) lines.push(`waived ${msg}: ${wv.why}`); else if (gap > 4) fails.push(msg); else lines.push(msg);
     });
 
     // ---- camera

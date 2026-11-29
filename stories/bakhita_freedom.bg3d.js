@@ -463,7 +463,7 @@ export function makeRig(cv, build = BUILD, { dof = 2, shared = false } = {}) {
     return b >= 1 ? 0 : 1 - EASE.sio(b);
   };
   v.rig?.({ move, amt, ox, oy, plane });
-  const cam0 = v.cam.clone(); cam0.updateMatrixWorld(); cam0.updateProjectionMatrix();
+  const cam0 = v.cam.clone(); cam0.updateMatrixWorld(); cam0.updateProjectionMatrix(); v.cam0 = cam0;   // the camera the SVG cards are placed from (3D characters use it too)
   const f0 = (H / 2) / Math.tan(cam0.fov * Math.PI / 360);
   const ptsAt = (z) => [[540, 960], [640, 960], [540, 1060]].map(([sx, sy]) => cam0.localToWorld(new THREE.Vector3((sx - W / 2) / f0 * z, -(sy - H / 2) / f0 * z, -z)));
   const on = !!camEl?.dataset.cam3d;

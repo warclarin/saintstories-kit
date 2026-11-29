@@ -14,7 +14,7 @@
 //   voice (voice_env.py JSON + at). Motion: wind-up/overshoot/settle, overlap (eyes → head → torso → arm → hand),
 //   follow-through (veil, hair, belt ends, hems), weight shifts, holds; everything is a pure function of time.
 // setLight({ dir, tint, rim }) sets the scene's one light for every character.
-import * as THREE from '../../vendor/three.module.min.js';
+import * as THREE from './three.module.min.js';
 
 // ---------------------------------------------------------------- colour helpers (same maths as art.mjs)
 const hx = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -320,6 +320,12 @@ export const ARM_POSES = {
   praise: { out: 2.33, fwd: 0.35, twist: 0.6, bend: 0.08, wrist: [0.74, 0.47, 2.16], hand: 'open' },   // solved
   hold: { out: 0.34, fwd: 0.3, twist: 0.77, bend: 1.26, wrist: [-0.18, 0.6, 0.68], hand: 'hold' },   // solved
   fist:   { out: 0.1, fwd: 0.1, twist: 0, bend: 0.3, wrist: [0.1, 0, 0], hand: 'fist' },
+  reach:  { out: 0.28, fwd: 1.25, twist: 0.25, bend: 0.25, wrist: [0, 0, -1.2], hand: 'open' },        // grab / reach forward
+  raise:  { out: 2.33, fwd: 0.35, twist: 0.6, bend: 0.25, wrist: [0.4, 0.3, 1.2], hand: 'fist' },      // one fist up (a stick raised)
+  strike: { out: 0.9, fwd: 1.1, twist: 0.3, bend: 0.2, wrist: [0, 0, -0.6], hand: 'fist' },           // the blow coming down
+  staff:  { out: 0.1, fwd: 0.42, twist: 0.3, bend: 1.2, wrist: [0, 0.2, 0], hand: 'hold' },           // holding a staff upright at the side
+  flail:  { out: 0.7, fwd: 0.5, twist: -0.3, bend: 0.6, wrist: [-0.3, 0, -0.8], hand: 'open' },       // arms up in alarm (fleeing)
+  overhead: { out: 2.6, fwd: 0.3, twist: 0, bend: 0.1, wrist: [0, 0, 0], hand: 'relaxed' },           // lying: arms above the head
 };
 const lerpN = (a, b, u) => a + (b - a) * u;
 function poseVal(p) { const A = typeof p === 'string' ? ARM_POSES[p] || ARM_POSES.rest : p; const H = typeof A.hand === 'string' ? HANDS[A.hand] : A.hand; return { ...A, hand: H }; }
@@ -436,6 +442,45 @@ function clothGeo({ rOf, sx = () => 1, y0 = 0, y1 = 2.2, a0 = Math.PI, a1 = Math
 }
 const gauss = (y, c, w) => Math.exp(-(((y - c) / w) ** 2));
 
+// ---------------------------------------------------------------- props (by name) and hats
+const GILT = '#d9b04a';
+function makeProp(name) {
+  const g = new THREE.Group();
+  if (name === 'crozier') {   // bishop's staff, held upright: staff from the ground to above the head, a gilt crook
+    const m = paint(GILT, { rimAmt: 0.5 });
+    g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.75, 10), m), 0, 0.15, 0));
+    const crook = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 8, 24, Math.PI * 1.35), m); crook.position.set(-0.17, 1.52, 0); crook.rotation.z = -0.2; g.add(crook);
+    g.add(put(ball(0.06, m), 0, 1.5, 0)); g.userData.upright = true;
+  } else if (name === 'stick') {   // a cudgel along the fingers
+    g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.5, 8), paint('#7a5a3a')), 0, -0.6, 0));
+  } else if (name === 'coil') {   // a coil of rope
+    for (const [r, y] of [[0.17, 0], [0.13, 0.03]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 6, 20), paint('#c8a870')); t.rotation.x = Math.PI / 2; t.position.y = y - 0.05; g.add(t); }
+  } else if (name === 'palm') {   // martyr's palm, held upright
+    const m = paint('#5e8a3a'); g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.9, 6), paint('#7a8a3a')), 0, 0.35, 0));
+    for (let k = 0; k < 9; k++) { const y = 0.3 + k * 0.08, l = 0.22 - k * 0.015; for (const sd of [-1, 1]) { const f = put(ball(1, m, l, 0.025, 0.05), sd * l * 0.8, y, 0); f.rotation.z = sd * 0.5; g.add(f); } }
+    g.add(put(ball(1, m, 0.05, 0.12, 0.04), 0, 1.0, 0)); g.userData.upright = true;
+  }
+  return g;
+}
+function makeHat(name, P) {
+  const g = new THREE.Group();
+  if (name === 'mitre') {   // bishop's mitre: the 2D outline extruded, gilt bands front and back
+    const sh = new THREE.Shape(); sh.moveTo(-30, 0); sh.lineTo(-34, 56); sh.quadraticCurveTo(-18, 90, 0, 102); sh.quadraticCurveTo(18, 90, 34, 56); sh.lineTo(30, 0); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 34, bevelEnabled: true, bevelSize: 6, bevelThickness: 8, bevelSegments: 3, curveSegments: 16 }); geo.translate(0, 0, -17); geo.scale(0.0085, 0.0085, 0.0085);
+    g.add(new THREE.Mesh(geo, paint('#f4ead2')));
+    const gm = paint(GILT);
+    for (const z of [0.255, -0.255]) { g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.97, 0.02), gm), 0, 0.48, z)); g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.065, 0.02), gm), 0, 0.4, z * 0.98)); }
+    g.add(put(new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.58), gm), 0, 0.04, 0));
+    g.position.set(0, 0.22, -0.02); g.rotation.x = -0.12;
+  } else if (name === 'wreath') {   // laurel wreath round the head
+    const m = paint('#6e9a3a'); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.022, 6, 40), paint('#557a2e')); ring.rotation.x = Math.PI / 2 - 0.25; g.add(ring);
+    for (let k = 0; k < 22; k++) { const a = (k / 22) * Math.PI * 2, l = put(ball(1, m, 0.08, 0.035, 0.045), Math.sin(a) * 0.44, 0.0, Math.cos(a) * 0.44); l.rotation.y = a + 0.6; l.rotation.z = 0.4; g.add(l); }
+    g.position.y = 0.2; g.rotation.x = -0.2;
+  }
+  return g;
+}
+const schedVal = (v, t) => (Array.isArray(v) && Array.isArray(v[0]) ? (() => { let i = 0; while (i + 1 < v.length && t >= v[i + 1][0]) i++; return v[i][1]; })() : v);
+
 // ---------------------------------------------------------------- the character
 const sm = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 function sched(list, t, dur = 0.12) {   // [[t, v], …] → value at t (numbers / arrays ease over dur, others switch)
@@ -545,7 +590,7 @@ export async function hd3d(o = {}) {
     for (let i = 0; i < SEG; i++) for (let j = 0; j < RAD; j++) { const q = i * (RAD + 1) + j, w = q + RAD + 1; sIdx.push(q, w, q + 1, w, w + 1, q + 1); }
     sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sGeo.setIndex(sIdx);
     const sleeve = new THREE.Mesh(sGeo, paint(col, { side: THREE.DoubleSide })); sleeve.frustumCulled = false; root.add(sleeve);
-    const cf = new THREE.Mesh(new THREE.TorusGeometry(1, 0.15, 6, 28), paint(cuff)); cf.frustumCulled = false; root.add(cf);
+    const cf = new THREE.Mesh(new THREE.CylinderGeometry(1.03, 1.06, 0.5, 28, 1, true), paint(cuff, { side: THREE.DoubleSide })); cf.frustumCulled = false; root.add(cf);   // trim band at the sleeve end
     const wr = put(new THREE.Group(), 0, -0.37, 0); wr.rotation.order = 'YXZ'; el.add(wr);
     wr.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.12, 10), skin), 0, 0.02, 0));   // wrist
     // hand (right hand; palm faces -x = the body when hanging; index finger toward +z)
@@ -564,9 +609,11 @@ export async function hd3d(o = {}) {
     const th1 = put(new THREE.Group(), 0, -0.065, 0); th.add(th1);
     th1.add(put(new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.03, 4, 8), skin), 0, -0.025, 0));
     const prop = put(new THREE.Group(), -0.05, -0.11, 0); hand.add(prop);
-    if (side > 0 && P.propR) prop.add(P.propR); if (side < 0 && P.propL) prop.add(P.propL);
+    const pv = side > 0 ? P.propR : P.propL, names = new Set((Array.isArray(pv) && Array.isArray(pv[0]) ? pv.map((e) => e[1]) : [pv]).filter((n) => typeof n === 'string'));
+    const props = {}; for (const n of names) { props[n] = makeProp(n); prop.add(props[n]); }
+    if (pv && typeof pv === 'object' && pv.isObject3D) prop.add(pv);
     const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, -1, 0);
-    return { root, sh, el, wr, hand, hang, fingers, th, th1, side,
+    return { root, sh, el, wr, hand, hang, fingers, th, th1, side, prop, props,
       set(A) {   // A = blended pose { out, fwd, twist, bend, wrist: [flex, dev, twist], hand: { c: [i, m, r, p], t, ts, spread } }
         sh.rotation.set(-A.fwd, -A.twist, A.out); el.rotation.set(-A.bend, 0, 0); wr.rotation.set(-A.wrist[0], A.wrist[2], A.wrist[1]);
         const H = A.hand;
@@ -587,7 +634,7 @@ export async function hd3d(o = {}) {
             sPos[k++] = c.x + nrm.x * cx + bin.x * cy; sPos[k++] = c.y + nrm.y * cx + bin.y * cy; sPos[k++] = c.z + nrm.z * cx + bin.z * cy; }
         }
         sGeo.attributes.position.needsUpdate = true; sGeo.computeVertexNormals();
-        cf.position.copy(curve.getPoint(1)); cf.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), curve.getTangent(1)); cf.scale.setScalar(sleeveR(1));
+        cf.position.copy(curve.getPoint(0.985)); cf.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), curve.getTangent(1)); cf.scale.set(sleeveR(1), 0.11, sleeveR(1));
       } };
   };
   const armL = arm(-1), armR = arm(1);
@@ -730,6 +777,7 @@ export async function hd3d(o = {}) {
       head.add(put(lathe([[0.001, -0.3], [0.3, -0.3], [0.36, -0.46], [0.46, -0.64], [0.001, -0.68]], wm, 40)));   // throat cloth
     }
   }
+  const hats = {}; for (const n of new Set((Array.isArray(P.hat) && Array.isArray(P.hat[0]) ? P.hat.map((e) => e[1]) : [P.hat]).filter((x) => typeof x === 'string'))) { hats[n] = makeHat(n, P); head.add(hats[n]); }
   // face textures: brows, nose, mouth per mood (+ talk); the eyes are their own layer, redrawn when gaze/blink/mood change
   const TEX = {}, MOUTH = {};
   await Promise.all(MOODS.flatMap((m) => [
@@ -743,7 +791,7 @@ export async function hd3d(o = {}) {
   let eyeKey = '';
   // halo: billboard behind the head
   let halo = null;
-  if (P.halo) { halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), transparent: true, depthWrite: false })); halo.scale.setScalar(3.0 * 0.9); g.add(halo); }
+  if (P.halo !== undefined && P.halo !== false && P.halo !== null) { halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex(), transparent: true, depthWrite: false })); halo.scale.setScalar(3.0 * 0.9); g.add(halo); }
 
   g.scale.setScalar(P.s);
   g.position.set(P.pos[0], 0, P.pos[1]);
@@ -751,7 +799,7 @@ export async function hd3d(o = {}) {
   // legacy hd() arm angles → poses
   const legacy = (deg, fx) => (t) => ({ ...ARM_POSES.rest, out: sched(deg, t) * Math.PI / 180, fwd: -sched(fx ?? 0, t), hand: 'relaxed' });
   const armSched = (side) => P[side < 0 ? 'poseL' : 'poseR'] ?? P.pose ?? null;
-  const tmp = new THREE.Vector3(), hw = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), hw = new THREE.Vector3(), hq = new THREE.Quaternion();
   // gaze: angles (yaw, pitch) from the head to a target, in the character's own frame
   const aim = (tg, cam) => {
     if (!tg || tg === 'ahead') return [0, 0];
@@ -864,6 +912,14 @@ export async function hd3d(o = {}) {
       SWAY.value.y = 3 * lagOffset((u) => leanAt(u + 0.04 / E) * 0.4 - settleAt(u) * 2, t, { freq: 1.7, damp: 0.3 });
       g.updateWorldMatrix(true, true);
       armL.hangUpdate(); armR.hangUpdate();
+      g.visible = !P.show || !!schedVal(P.show, t);
+      if (halo) { const ht = schedVal(P.halo, t); halo.material.opacity = typeof ht === 'number' ? sm((t - ht) / 1.2) : ht ? 1 : 0; }
+      const hatNow = schedVal(P.hat, t); for (const n in hats) hats[n].visible = n === hatNow;
+      for (const A of [armL, armR]) {
+        const now = schedVal(A.side > 0 ? P.propR : P.propL, t);
+        for (const n in A.props) { const pr = A.props[n]; pr.visible = n === now;
+          if (pr.visible && pr.userData.upright) { A.prop.updateWorldMatrix(true, false); const q = new THREE.Quaternion(); A.prop.getWorldQuaternion(q); g.getWorldQuaternion(hq); pr.quaternion.copy(q.invert().multiply(hq)); } }
+      }
       if (halo && cam) {   // behind the head, away from the camera
         head.getWorldPosition(hw);
         const dir = hw.clone().sub(cam.position).normalize();
