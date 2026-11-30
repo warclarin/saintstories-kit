@@ -406,8 +406,8 @@ async function sHook() {
 
 - `hd3d(o)` → `{ group, update(t, cam), P }` (person() wraps it). Look options as hd() §5 (`skin top mantle lining trim belt
   hair beard iris age hairStyle beardStyle plain veil wimple veilHair ruche undercloth halo`) plus `s` (1.45 adults),
-  `ph`, `energy` (tempo: old 0.75, kids 1.3), `kid`, `blush`, `baseYaw`, `hat` (`mitre wreath crown helmet`),
-  `propL/propR` (`crozier stick coil candle crook palm`), `show` (visibility schedule).
+  `ph`, `energy` (tempo: old 0.75, kids 1.3), `kid`, `blush`, `baseYaw`, `hat` (`mitre wreath crown helmet bonnet morion`),
+  `propL/propR` (`crozier stick coil candle crook palm`), `ruff`, `show` (visibility schedule).
 - Schedules are `[[t, value], …]` or one value: `mood` (hd() moods + `downcast`) · `pose`/`poseL`/`poseR` (`rest pray bless
   point welcome heart praise hold fist reach raise strike staff flail overhead`, or `{ out, fwd, twist, bend, wrist, hand }`
   with hands `relaxed open fist point bless pray hold`) · `look` (`'cam'` | `[yaw, pitch]` | `[x, y, z]` | a character) ·
@@ -436,5 +436,9 @@ async function sHook() {
 - **saturninus_bull_all3d** (Toulouse): bull3d (dressed, run gait), capitol (podium, side stairs: pathY/slopeAt for drags),
   idol3d, brazier/altar, tinyChurch, coffin3d, candle, sernin3d, rope; layAt() (lying drag)
 - **advent_wreath** (older chibi rig, not hd3d): wheel3d, wreath3d, betsaalRoom, farm3d (snow, Hamburg), homeRoom; camRig
+- **campion_tyburn_all3d** (Tudor England, on anglia/cathedral): tudorHouse3d (timber-framed, jettied, lit windows), tyburnTree3d
+  (triple gallows), spire3d, whiteTower3d, carrack3d (St George sails), hurdle3d, rack3d, gatehouse3d (hide above the gate, panel
+  falls: set(t, at)), cart3d, jewelCase3d, chalice3d, priceOffered (mitre on cushion + gold); street(); hd3d hats `bonnet`
+  (Tudor cap) and `morion`, plus `ruff: true` (Elizabethan ruff)
 - **saturninus_bull_3d** (hd3d people on cam3d sets, SVG props): pattern to redo a 2D reel in 3D: person helpers → REC()
   recorder, the `.bg3d.js` maps hd() steps to hd3d schedules and places them from `v.cam0`

@@ -500,6 +500,23 @@ export function makeHat(name, P) {
     const m = paint('#6e9a3a'); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.022, 6, 40), paint('#557a2e')); ring.rotation.x = Math.PI / 2 - 0.25; g.add(ring);
     for (let k = 0; k < 22; k++) { const a = (k / 22) * Math.PI * 2, l = put(ball(1, m, 0.08, 0.035, 0.045), Math.sin(a) * 0.44, 0.0, Math.cos(a) * 0.44); l.rotation.y = a + 0.6; l.rotation.z = 0.4; g.add(l); }
     g.position.y = 0.2; g.rotation.x = -0.2;
+  } else if (name === 'bonnet') {   // Tudor flat cap: black velvet crown on a wide brim, white feather (2026-11-30, Campion)
+    const bm = paint('#221e28', { rimAmt: 0.5 });
+    g.add(put(new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.07, 32), bm), 0, 0, 0));
+    g.add(put(ball(1, paint('#2e2834'), 0.44, 0.17, 0.44), 0, 0.08, 0));
+    const fe = put(ball(1, paint('#f6f0e2'), 0.07, 0.3, 0.05), 0.4, 0.22, 0.1); fe.rotation.z = -0.9; g.add(fe);
+    g.add(put(ball(0.05, paint('#f2c46b')), 0.3, 0.1, 0.3));
+    g.position.set(0.03, 0.3, -0.02); g.rotation.z = -0.14; g.rotation.x = -0.1;
+  } else if (name === 'morion') {   // Tudor soldier's morion: steel bowl, high comb, brim turned up front and back (2026-11-30, Campion)
+    const im = paint('#a8acb4', { rimAmt: 0.6 });
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), im));
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.62, 0.05, 32), im); brim.scale.set(0.72, 1, 1.2); g.add(brim);
+    const comb = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 24, 1, false, 0, Math.PI), im); comb.rotation.z = Math.PI / 2; comb.rotation.y = Math.PI / 2; comb.position.y = 0.3; g.add(comb);
+    g.position.y = 0.12;
+  } else if (name === 'ruff') {   // white Elizabethan ruff round the neck (P.ruff adds it under any hat)
+    const rm = paint('#f6f0e2'); const n = 22;
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2, b = put(ball(1, rm, 0.1, 0.09, 0.13), Math.sin(a) * 0.4, 0, Math.cos(a) * 0.4); b.rotation.y = a; g.add(b); }
+    g.position.y = -0.62;
   }
   return g;
 }
@@ -801,6 +818,7 @@ export async function hd3d(o = {}) {
       head.add(put(lathe([[0.001, -0.3], [0.3, -0.3], [0.36, -0.46], [0.46, -0.64], [0.001, -0.68]], wm, 40)));   // throat cloth
     }
   }
+  if (P.ruff) head.add(makeHat('ruff', P));   // opt-in (2026-11-30): Elizabethan ruff, worn with any hat
   const hats = {}; for (const n of new Set((Array.isArray(P.hat) && Array.isArray(P.hat[0]) ? P.hat.map((e) => e[1]) : [P.hat]).filter((x) => typeof x === 'string'))) { hats[n] = makeHat(n, P); head.add(hats[n]); }
   // face textures: brows, nose, mouth per mood (+ talk); the eyes are their own layer, redrawn when gaze/blink/mood change
   const TEX = {}, MOUTH = {};
